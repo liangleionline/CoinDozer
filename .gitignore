@@ -2,6 +2,8 @@
 CoinDozer-推币机.html
 CoinDozer-fpk/coindozer/app/www/index.html
 CoinDozer-fpk/dist/
+coindozer-*.html
+coindozer-*.fpk
 
 # 第三方工具与临时验证目录
 CoinDozer-fpk/tools/
@@ -15,3 +17,4 @@ Thumbs.db
 __pycache__/
 *.pyc
 node_modules/
+Usersliang*
