@@ -1,0 +1,50 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 校验 tag 与 manifest 版本一致
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          man="$(grep -m1 '^version' CoinDozer-fpk/coindozer/manifest | awk '{print $3}')"
+          echo "tag=$ver manifest=$man"
+          test "$ver" = "$man"
+
+      - name: 构建单文件网页
+        working-directory: CoinDozer-build
+        run: node build.mjs
+
+      - name: 打包 fpk
+        working-directory: CoinDozer-fpk
+        run: python3 build_fpk.py
+
+      - name: 整理发布产物
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          cp "CoinDozer-推币机.html" "coindozer-$ver.html"
+          cp "CoinDozer-fpk/dist/coindozer-$ver.fpk" "coindozer-$ver.fpk"
+          ls -l coindozer-*
+
+      - name: 创建 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            coindozer-*.html
+            coindozer-*.fpk
+          generate_release_notes: true
+          body: |
+            单文件网页版与飞牛 fnOS 应用包（未签名）。详见 [README](https://github.com/${{ github.repository }}#readme)。

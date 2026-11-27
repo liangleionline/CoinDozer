@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#080d14" />
+<title>Coin Dozer · 3D 推币机</title>
+<style>
+  :root{
+    --gold:#f5c452;
+    --gold-soft:#ffe7a8;
+    --muted:#8ea3bb;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    background:
+      radial-gradient(120% 80% at 50% -12%, #20314c 0%, #131e2d 40%, #070c13 100%);
+    color:#e9f0f8;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none; -webkit-user-select:none;
+  }
+  #app{ position:fixed; inset:0; overflow:hidden; }
+  canvas{ display:block; touch-action:none; }
+
+  /* ---------- 顶栏 ---------- */
+  #topbar{
+    position:fixed; left:0; right:0; top:0; z-index:20;
+    display:flex; align-items:flex-start; justify-content:space-between; gap:14px;
+    padding:calc(16px + env(safe-area-inset-top)) 20px 0;
+    pointer-events:none;
+  }
+  .brand{ display:flex; flex-direction:column; line-height:1.1; }
+  .brand b{
+    font-size:15px; letter-spacing:.30em; font-weight:800;
+    background:linear-gradient(180deg,#fff0c4,#dfa63c);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .brand span{ margin-top:6px; font-size:11px; letter-spacing:.20em; color:var(--muted); }
+
+  .chips{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .chip{
+    display:flex; align-items:center; gap:7px;
+    padding:8px 13px; border-radius:999px;
+    background:rgba(255,255,255,.055);
+    border:1px solid rgba(255,255,255,.085);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    transition:border-color .2s, background .2s;
+  }
+  .chip em{ font-style:normal; font-size:11px; color:var(--muted); letter-spacing:.05em; }
+  .chip strong{ font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; min-width:20px; text-align:right; }
+  .chip .ico{ width:13px; height:13px; border-radius:50%; flex:none; }
+  .ico.coin{
+    background:radial-gradient(circle at 35% 30%, #fff3c2, #f6c14e 55%, #b9760f);
+    box-shadow:0 0 10px rgba(246,193,78,.45), inset 0 0 0 2px rgba(255,255,255,.18);
+  }
+  .ico.star{
+    background:conic-gradient(from 20deg, #ffd970, #f0a52c, #ffd970);
+    border-radius:3px; transform:rotate(45deg) scale(.72);
+    box-shadow:0 0 12px rgba(255,204,110,.5);
+  }
+  .chip.warn{ border-color:rgba(255,120,90,.55); background:rgba(255,90,60,.12); }
+  .shake{ animation:shake .42s ease; }
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-4px); } 40%{ transform:translateX(4px); }
+    60%{ transform:translateX(-3px); } 80%{ transform:translateX(2px); }
+  }
+
+  .actions{ display:flex; gap:8px; pointer-events:auto; }
+  .btn{
+    pointer-events:auto; cursor:pointer;
+    padding:8px 14px; border-radius:999px;
+    font-size:12px; letter-spacing:.06em; color:#dbe6f4;
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.12);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    transition:all .2s;
+  }
+  .btn:hover{ color:#fff; border-color:rgba(245,196,82,.5); background:rgba(245,196,82,.12); }
+  .btn:active{ transform:scale(.96); }
+  .btn.primary{
+    color:#1a1206;
+    background:linear-gradient(180deg,#ffe6a6,#eab547);
+    border-color:#ffe6a6;
+    box-shadow:0 10px 24px rgba(234,181,71,.28);
+    font-weight:700; padding:11px 26px; font-size:14px;
+  }
+  .btn.primary:hover{ filter:brightness(1.06); }
+
+  /* ---------- 底部提示 ---------- */
+  #hint{
+    position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom));
+    transform:translateX(-50%); z-index:20;
+    display:flex; align-items:center; gap:9px;
+    padding:9px 16px; border-radius:999px;
+    font-size:12px; letter-spacing:.08em; color:rgba(206,220,238,.62);
+    background:rgba(10,16,24,.55);
+    border:1px solid rgba(255,255,255,.07);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    pointer-events:none; transition:opacity .5s, transform .5s; white-space:nowrap;
+    max-width:calc(100vw - 24px); overflow:hidden;
+  }
+  #hint .dot{
+    width:6px; height:6px; border-radius:50%;
+    background:var(--gold); box-shadow:0 0 10px var(--gold);
+    animation:pulse 1.8s infinite;
+  }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  #hint.off{ opacity:0; transform:translateX(-50%) translateY(8px); }
+
+  /* ---------- 结算 ---------- */
+  #result{
+    position:fixed; inset:0; z-index:40;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+    background:rgba(4,7,12,.55);
+    backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px);
+    transition:opacity .3s;
+  }
+  #result.hide{ display:none; }
+  .card{
+    width:min(360px,88vw);
+    padding:26px 24px 24px;
+    border-radius:22px;
+    text-align:center;
+    border:1px solid rgba(245,196,82,.26);
+    background:linear-gradient(180deg, rgba(30,41,60,.94), rgba(11,16,24,.97));
+    box-shadow:0 30px 80px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .card h2{
+    margin:0 0 4px; font-size:17px; letter-spacing:.16em; font-weight:700;
+    background:linear-gradient(180deg,#fff0c4,#e6b04a);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .card p.sub{ margin:0 0 20px; font-size:11px; letter-spacing:.14em; color:var(--muted); }
+  .stats{ display:flex; gap:10px; margin-bottom:16px; }
+  .stats div{
+    flex:1; padding:12px 6px 10px; border-radius:14px;
+    background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.07);
+  }
+  .stats b{ display:block; font-size:20px; font-variant-numeric:tabular-nums; line-height:1.15; }
+  .stats span{ font-size:11px; color:var(--muted); letter-spacing:.08em; }
+  .stats div.hi b{ color:#ffd477; }
+  .card .note{ margin:0 0 20px; font-size:12px; line-height:1.6; color:rgba(200,214,232,.62); }
+
+  /* ---------- 飘字 ---------- */
+  #fx{ position:fixed; inset:0; z-index:10; pointer-events:none; }
+  .pop{
+    position:fixed; transform:translate(-50%,-50%);
+    font-size:15px; font-weight:700; color:#ffd67a;
+    text-shadow:0 0 14px rgba(255,190,80,.75);
+    animation:popup .95s cubic-bezier(.2,.8,.3,1) forwards;
+    font-variant-numeric:tabular-nums;
+  }
+  .pop.lost{
+    font-size:13px; color:#a6b8cd;
+    text-shadow:0 0 12px rgba(110,145,190,.45);
+  }
+  @keyframes popup{
+    0%{ opacity:0; transform:translate(-50%,-50%) scale(.55); }
+    22%{ opacity:1; transform:translate(-50%,-50%) scale(1.06); }
+    100%{ opacity:0; transform:translate(-50%,-135%) scale(.95); }
+  }
+
+  /* ---------- 错误提示（调试用） ---------- */
+  #err{
+    position:fixed; left:12px; right:12px; top:12px; z-index:60; display:none;
+    padding:10px 14px; border-radius:10px; font-size:12px; line-height:1.5;
+    background:rgba(150,20,20,.9); color:#fff; white-space:pre-wrap;
+  }
+  #dbg{
+    position:fixed; right:12px; bottom:12px; z-index:60; display:none;
+    font:11px/1.5 ui-monospace,Consolas,monospace; color:#9fe0a0;
+    background:rgba(0,0,0,.55); padding:6px 9px; border-radius:8px;
+  }
+
+  @media (max-width:680px){
+    #topbar{ padding:calc(12px + env(safe-area-inset-top)) 12px 0; gap:8px; flex-wrap:wrap; row-gap:8px; }
+    .brand{ order:1; }
+    .brand span{ display:none; }
+    .brand b{ font-size:12px; letter-spacing:.24em; }
+    .actions{ order:2; margin-left:auto; }
+    .chips{ order:3; width:100%; justify-content:flex-start; gap:6px; }
+    .chip{ padding:6px 10px; gap:6px; }
+    .chip em{ font-size:10px; }
+    .chip strong{ font-size:14px; }
+    .btn{ padding:7px 11px; font-size:11px; }
+    #hint{ font-size:11px; padding:7px 12px; bottom:calc(12px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="fx"></div>
+
+<header id="topbar">
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.1.1</span></div>
+  <div class="chips">
+    <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
+    <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
+    <div class="chip" id="chip-table"><b style="font-size:12px;color:#9fb2c9;letter-spacing:.05em">台面 <span id="ontable" style="font-weight:700;color:#e9f0f8">0</span></b></div>
+  </div>
+  <div class="actions">
+    <button class="btn" id="btn-sound" aria-pressed="true">音效 开</button>
+    <button class="btn" id="btn-reset">重开</button>
+  </div>
+</header>
+
+<div id="hint"><i class="dot"></i>点击台面投币 · 落在中间收获口的才算收回</div>
+
+<div id="result" class="hide">
+  <div class="card">
+    <h2>本局结束</h2>
+    <p class="sub">COIN DOZER · 结算</p>
+    <div class="stats">
+      <div><b id="r-in">0</b><span>投入</span></div>
+      <div class="hi"><b id="r-out">0</b><span>收获</span></div>
+      <div><b id="r-rec">0</b><span>回收</span></div>
+    </div>
+    <p class="note" id="r-tip"></p>
+    <button class="btn primary" id="btn-again">再来一局</button>
+  </div>
+</div>
+
+<div id="err"></div>
+<div id="dbg"></div>
+
+<script>/*__THREE__*/</script>
+<script>/*__CANNON__*/</script>
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     Coin Dozer · 3D 推币机
+     原项目 M9L6/CoinDozer（Three.js + Cannon 的 2017 年 demo）重整而来：
+     · 去掉 requirejs / webpack，改为单文件直开，库与纹理全部内联
+     · 重做物理台面与推板行程，让「投币 → 推落 → 收获」真正闭环
+     · 新增 HUD、投币/收获音效、结算面板、移动端适配
+     ===================================================================== */
+
+  var DEBUG = /(^|[?&])debug=1/.test(location.search);
+
+  var CFG = {
+    startCoins: 60,
+    maxCoins: 120,
+    coinR: 0.52,
+    coinT: 0.15,
+    bed: { x: 5.0, z1: -2.0, z2: 6.9 },
+    plate: { min: 1.0, max: 4.45, speed: 1.5, len: 2.6, height: 1.25 },
+    tray: { z1: 7.0, z2: 9.1, y: -2.42 },
+    payHalf: 3.2,
+    collectY: -2.02,
+    spawnY: 3.1,
+    seedCount: 12,
+    tower: { x: 0, z: 6.0, stacks: 4, perStack: 15, gap: 0.55 },
+    idleLimit: 12
+  };
+
+  var state = {
+    wallet: CFG.startCoins,
+    inserted: 0,
+    collected: 0,
+    recycled: 0,
+    over: false,
+    idleT: 0,
+    sound: true
+  };
+
+  var dom = {
+    stage: document.getElementById('app'),
+    fx: document.getElementById('fx'),
+    wallet: document.getElementById('wallet'),
+    score: document.getElementById('score'),
+    ontable: document.getElementById('ontable'),
+    chipWallet: document.getElementById('chip-wallet'),
+    hint: document.getElementById('hint'),
+    result: document.getElementById('result'),
+    rIn: document.getElementById('r-in'),
+    rOut: document.getElementById('r-out'),
+    rRec: document.getElementById('r-rec'),
+    rTip: document.getElementById('r-tip'),
+    err: document.getElementById('err'),
+    dbg: document.getElementById('dbg')
+  };
+
+  if (DEBUG) {
+    dom.dbg.style.display = 'block';
+    window.addEventListener('error', function (e) {
+      dom.err.style.display = 'block';
+      dom.err.textContent = 'JS Error: ' + e.message + '\n' + (e.filename || '') + ':' + (e.lineno || '');
+    });
+  }
+
+  if (!window.THREE || !window.CANNON) {
+    dom.err.style.display = 'block';
+    dom.err.textContent = '依赖库未加载：THREE / CANNON 缺失';
+    return;
+  }
+
+  var THREE = window.THREE;
+  var CANNON = window.CANNON;
+
+  var W = window.innerWidth;
+  var H = window.innerHeight;
+
+  /* ---------------- 场景 ---------------- */
+  var renderer, scene, camera, raycaster, pointer;
+  var clock, lastT = 0, elapsed = 0;
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(W, H);
+  renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (THREE.ACESFilmicToneMapping) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+  }
+  dom.stage.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+
+  camera = new THREE.PerspectiveCamera(38, W / H, 0.6, 160);
+
+  raycaster = new THREE.Raycaster();
+  pointer = new THREE.Vector2();
+
+  scene.add(new THREE.AmbientLight(0x6f83a0, 0.72));
+  scene.add(new THREE.HemisphereLight(0xaacdff, 0x2c1e12, 0.55));
+
+  var keyLight = new THREE.DirectionalLight(0xffeec9, 0.95);
+  keyLight.position.set(7, 16, 13);
+  keyLight.target.position.set(0, 0, 3);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.left = -12;
+  keyLight.shadow.camera.right = 12;
+  keyLight.shadow.camera.top = 13;
+  keyLight.shadow.camera.bottom = -9;
+  keyLight.shadow.camera.near = 1;
+  keyLight.shadow.camera.far = 50;
+  keyLight.shadow.bias = -0.0008;
+  keyLight.shadow.camera.updateProjectionMatrix();
+  scene.add(keyLight);
+  scene.add(keyLight.target);
+
+  var fillLight = new THREE.PointLight(0x8fb8ff, 0.4, 45);
+  fillLight.position.set(-9, 6, 11);
+  scene.add(fillLight);
+
+  var glowLight = new THREE.PointLight(0xffb457, 0.38, 26);
+  glowLight.position.set(0, 3.2, -1.4);
+  scene.add(glowLight);
+
+  /* ---------------- 纹理 & 材质 ---------------- */
+  function starPath(ctx, cx, cy, outer, inner) {
+    var n = 5;
+    ctx.beginPath();
+    for (var i = 0; i < n * 2; i++) {
+      var r = (i % 2) ? inner : outer;
+      var a = -Math.PI / 2 + i * Math.PI / n;
+      var x = cx + Math.cos(a) * r;
+      var y = cy + Math.sin(a) * r;
+      if (i) { ctx.lineTo(x, y); } else { ctx.moveTo(x, y); }
+    }
+    ctx.closePath();
+  }
+
+  function makeCoinTexture() {
+    var SZ = 256;
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = SZ;
+    var c = cv.getContext('2d');
+    var R = SZ / 2;
+
+    var g0 = c.createRadialGradient(SZ * 0.40, SZ * 0.33, SZ * 0.03, R, R, R);
+    g0.addColorStop(0, '#fffbe0');
+    g0.addColorStop(0.38, '#ffd964');
+    g0.addColorStop(0.74, '#eea92b');
+    g0.addColorStop(1, '#96540a');
+    c.beginPath();
+    c.arc(R, R, R - 2, 0, Math.PI * 2);
+    c.fillStyle = g0;
+    c.fill();
+
+    c.lineWidth = 10;
+    c.strokeStyle = 'rgba(255,247,208,.92)';
+    c.beginPath();
+    c.arc(R, R, R - 10, 0, Math.PI * 2);
+    c.stroke();
+
+    c.lineWidth = 4;
+    c.strokeStyle = 'rgba(96,50,4,.5)';
+    c.beginPath();
+    c.arc(R, R, R - 23, 0, Math.PI * 2);
+    c.stroke();
+
+    var g1 = c.createRadialGradient(SZ * 0.42, SZ * 0.36, 6, R, R, R * 0.72);
+    g1.addColorStop(0, '#fff2b4');
+    g1.addColorStop(0.55, '#f8bd45');
+    g1.addColorStop(1, '#cb7c10');
+    c.beginPath();
+    c.arc(R, R, R * 0.72, 0, Math.PI * 2);
+    c.fillStyle = g1;
+    c.fill();
+
+    starPath(c, R, R, R * 0.44, R * 0.185);
+    c.fillStyle = 'rgba(150,86,10,.5)';
+    c.fill();
+    c.lineWidth = 2.5;
+    c.strokeStyle = 'rgba(255,248,214,.65)';
+    c.stroke();
+
+    var sg = c.createLinearGradient(SZ * 0.05, 0, SZ * 0.62, SZ * 0.55);
+    sg.addColorStop(0, 'rgba(255,255,255,.46)');
+    sg.addColorStop(0.52, 'rgba(255,255,255,0)');
+    c.beginPath();
+    c.arc(R, R, R - 2, 0, Math.PI * 2);
+    c.fillStyle = sg;
+    c.fill();
+
+    var tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return tex;
+  }
+
+  function makeSignTexture(main, sub) {
+    var cv = document.createElement('canvas');
+    cv.width = 1024;
+    cv.height = 300;
+    var c = cv.getContext('2d');
+    c.clearRect(0, 0, 1024, 300);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+
+    c.font = 'bold 104px "Arial Black", Impact, "Segoe UI", sans-serif';
+    c.shadowColor = 'rgba(255,190,90,.9)';
+    c.shadowBlur = 28;
+    c.fillStyle = '#ffeeb8';
+    c.fillText(main, 512, 108);
+    c.shadowBlur = 0;
+
+    c.strokeStyle = 'rgba(255,200,110,.45)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(318, 158);
+    c.lineTo(706, 158);
+    c.stroke();
+
+    c.font = '600 40px "Microsoft YaHei", "PingFang SC", sans-serif';
+    c.fillStyle = 'rgba(255,214,130,.9)';
+    c.fillText(sub, 512, 216);
+
+    var tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return tex;
+  }
+
+  function makeAOTexture() {
+    var SZ = 256;
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = SZ;
+    var c = cv.getContext('2d');
+    var g = c.createRadialGradient(SZ / 2, SZ / 2, SZ * 0.06, SZ / 2, SZ / 2, SZ * 0.5);
+    g.addColorStop(0, 'rgba(0,0,0,.62)');
+    g.addColorStop(0.42, 'rgba(0,0,0,.34)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, SZ, SZ);
+    return new THREE.CanvasTexture(cv);
+  }
+
+  function makeGlowTexture(inner, mid) {
+    var SZ = 256;
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = SZ;
+    var c = cv.getContext('2d');
+    var g = c.createRadialGradient(SZ / 2, SZ / 2, 0, SZ / 2, SZ / 2, SZ / 2);
+    g.addColorStop(0, inner);
+    g.addColorStop(0.45, mid);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, SZ, SZ);
+    return new THREE.CanvasTexture(cv);
+  }
+
+  var coinTex = makeCoinTexture();
+
+  var MAT = {
+    coin: new THREE.MeshStandardMaterial({ map: coinTex, metalness: 0.34, roughness: 0.36 }),
+    bed: new THREE.MeshStandardMaterial({ color: 0x2b3543, metalness: 0.55, roughness: 0.44 }),
+    cabinet: new THREE.MeshStandardMaterial({ color: 0x111a25, metalness: 0.28, roughness: 0.72 }),
+    trayFloor: new THREE.MeshStandardMaterial({ color: 0x1d2734, metalness: 0.38, roughness: 0.58 }),
+    gold: new THREE.MeshPhongMaterial({ color: 0xc08d33, specular: 0xf3ddb0, shininess: 58 }),
+    steel: new THREE.MeshPhongMaterial({ color: 0x2d3541, specular: 0x5b6d80, shininess: 20 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x070b11, metalness: 0.2, roughness: 0.9 }),
+    sign: new THREE.MeshBasicMaterial({ map: makeSignTexture('COIN DOZER', '推 币 机 · 3 D'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    ao: new THREE.MeshBasicMaterial({ map: makeAOTexture(), transparent: true, depthWrite: false, opacity: 0.9 }),
+    haze: new THREE.MeshBasicMaterial({ map: makeGlowTexture('rgba(86,132,204,.26)', 'rgba(52,90,150,.12)'), transparent: true, depthWrite: false }),
+    pool: new THREE.MeshBasicMaterial({ map: makeGlowTexture('rgba(120,168,230,.20)', 'rgba(80,124,186,.08)'), transparent: true, depthWrite: false })
+  };
+
+  var coinGeo = new THREE.CylinderBufferGeometry(CFG.coinR, CFG.coinR, CFG.coinT, 24, 1, false);
+  var unitBox = new THREE.BoxBufferGeometry(1, 1, 1);
+
+  /* ---------------- 机器 ---------------- */
+  var plateGroup, plateSlab, bedMesh, signMesh;
+
+  function addMesh(geo, mat, x, y, z, sx, sy, sz) {
+    var m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx || 1, sy || 1, sz || 1);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+
+  function buildMachine() {
+    var bedCz = (CFG.bed.z1 + CFG.bed.z2) / 2;
+    var bedLen = CFG.bed.z2 - CFG.bed.z1 + 0.1;
+
+    // 背景雾光（放在最后面，先加不影响层级）
+    var haze = new THREE.Mesh(new THREE.PlaneBufferGeometry(34, 26), MAT.haze);
+    haze.position.set(0, 1.6, -8.5);
+    scene.add(haze);
+
+    // 地面光池
+    var pool = new THREE.Mesh(new THREE.PlaneBufferGeometry(34, 30), MAT.pool);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, -3.4, 3.8);
+    scene.add(pool);
+
+    // 落地阴影
+    var ao = new THREE.Mesh(new THREE.PlaneBufferGeometry(26, 24), MAT.ao);
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.set(0, -3.39, 3.8);
+    scene.add(ao);
+
+    // 底柜
+    addMesh(unitBox, MAT.cabinet, 0, -1.9, bedCz - 0.65, 11.7, 3.0, bedLen + 1.4);
+
+    // 台面（硬币床）
+    bedMesh = addMesh(unitBox, MAT.bed, 0, -0.2, bedCz, 10.1, 0.4, bedLen);
+
+    // 台面前沿包边
+    addMesh(unitBox, MAT.gold, 0, 0.0, CFG.bed.z2 + 0.01, 10.14, 0.07, 0.2);
+
+    // 两侧围栏
+    addMesh(unitBox, MAT.gold, -5.14, 0.62, bedCz, 0.22, 1.26, bedLen);
+    addMesh(unitBox, MAT.gold, 5.14, 0.62, bedCz, 0.22, 1.26, bedLen);
+
+    // 后墙
+    addMesh(unitBox, MAT.cabinet, 0, 1.05, -2.35, 11.4, 3.7, 0.5);
+
+    // 灯箱招牌
+    signMesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(7.4, 1.8), MAT.sign);
+    signMesh.position.set(0, 1.72, -2.08);
+    scene.add(signMesh);
+
+    // 推板
+    plateGroup = new THREE.Group();
+    plateSlab = new THREE.Mesh(unitBox, MAT.steel);
+    plateSlab.scale.set(9.0, CFG.plate.height, CFG.plate.len);
+    plateSlab.position.set(0, CFG.plate.height / 2, 0);
+    plateSlab.castShadow = true;
+    plateSlab.receiveShadow = true;
+    plateGroup.add(plateSlab);
+
+    var edge = new THREE.Mesh(unitBox, MAT.gold);
+    edge.scale.set(9.04, 0.13, 0.13);
+    edge.position.set(0, CFG.plate.height - 0.08, CFG.plate.len / 2 + 0.02);
+    edge.castShadow = true;
+    plateGroup.add(edge);
+
+    var rib = new THREE.Mesh(unitBox, MAT.gold);
+    rib.scale.set(8.6, 0.06, 0.34);
+    rib.position.set(0, CFG.plate.height + 0.02, -0.5);
+    plateGroup.add(rib);
+
+    scene.add(plateGroup);
+
+    // 前端接币盘
+    addMesh(unitBox, MAT.trayFloor, 0, CFG.tray.y - 0.11, (CFG.tray.z1 + CFG.tray.z2) / 2, 10.4, 0.22, CFG.tray.z2 - CFG.tray.z1);
+    addMesh(unitBox, MAT.gold, 0, CFG.tray.y + 0.08, CFG.tray.z2 - 0.1, 10.5, 0.16, 0.22);
+    addMesh(unitBox, MAT.gold, 0, CFG.tray.y + 0.08, CFG.tray.z1 + 0.08, 10.5, 0.16, 0.22);
+    addMesh(unitBox, MAT.gold, -5.18, CFG.tray.y + 0.08, (CFG.tray.z1 + CFG.tray.z2) / 2, 0.2, 0.16, CFG.tray.z2 - CFG.tray.z1);
+    addMesh(unitBox, MAT.gold, 5.18, CFG.tray.y + 0.08, (CFG.tray.z1 + CFG.tray.z2) / 2, 0.2, 0.16, CFG.tray.z2 - CFG.tray.z1);
+
+    // 收获口分界（中间是回收区，两侧是回收槽）
+    addMesh(unitBox, MAT.gold, -CFG.payHalf, CFG.tray.y + 0.02, (CFG.tray.z1 + CFG.tray.z2) / 2 + 0.2, 0.06, 0.05, CFG.tray.z2 - CFG.tray.z1 - 0.3);
+    addMesh(unitBox, MAT.gold, CFG.payHalf, CFG.tray.y + 0.02, (CFG.tray.z1 + CFG.tray.z2) / 2 + 0.2, 0.06, 0.05, CFG.tray.z2 - CFG.tray.z1 - 0.3);
+
+    // 盘里的几枚“已收获”硬币（纯装饰，只放在中间收获区）
+    for (var i = 0; i < 5; i++) {
+      var dc = new THREE.Mesh(coinGeo, MAT.coin);
+      dc.position.set(rand(-2.6, 2.6), CFG.tray.y + 0.05, rand(CFG.tray.z1 + 0.45, CFG.tray.z2 - 0.5));
+      dc.rotation.set(rand(-0.06, 0.06), rand(0, Math.PI * 2), rand(-0.06, 0.06));
+      dc.castShadow = true;
+      dc.receiveShadow = true;
+      scene.add(dc);
+    }
+  }
+
+  /* ---------------- 物理 ---------------- */
+  var world, plateBody, plateFront = CFG.plate.min;
+  var COIN_MAT;
+
+  function initPhysics() {
+    world = new CANNON.World();
+    world.gravity.set(0, -9.8, 0);
+    world.broadphase = new (CANNON.SAPBroadphase || CANNON.NaiveBroadphase)(world);
+    world.solver.iterations = 18;
+    world.solver.tolerance = 0.002;
+    world.defaultContactMaterial.friction = 0.22;
+    world.defaultContactMaterial.restitution = 0.03;
+    world.defaultContactMaterial.contactEquationStiffness = 1e7;
+    world.defaultContactMaterial.contactEquationRelaxation = 4;
+
+    // 币与币之间更「咬合」，让金币塔能立住
+    COIN_MAT = new CANNON.Material('coin');
+    world.addContactMaterial(new CANNON.ContactMaterial(COIN_MAT, COIN_MAT, {
+      friction: 0.52,
+      restitution: 0.01,
+      contactEquationStiffness: 1e7,
+      contactEquationRelaxation: 4
+    }));
+
+    // 台面
+    addStaticBox(5.05, 0.2, 4.5, 0, -0.2, 2.45);
+    // 左右围栏
+    addStaticBox(0.15, 0.63, 4.5, -5.03, 0.62, 2.45);
+    addStaticBox(0.15, 0.63, 4.5, 5.03, 0.62, 2.45);
+    // 后墙
+    addStaticBox(5.6, 2.2, 0.15, 0, 1.4, -2.25);
+
+    // 推板（运动学刚体）
+    plateBody = new CANNON.Body({ mass: 0 });
+    plateBody.type = CANNON.Body.KINEMATIC;
+    plateBody.addShape(new CANNON.Box(new CANNON.Vec3(4.5, CFG.plate.height / 2, CFG.plate.len / 2)));
+    plateBody.position.set(0, CFG.plate.height / 2, CFG.plate.min - CFG.plate.len / 2);
+    world.add(plateBody);
+
+    // 推板后上方的「空气墙」：推板缩回时挡住落在推板顶上的硬币，
+    // 硬币被挡住后推板从它下面抽走，它就会从推板前沿自然滑落到台面。
+    addStaticBox(4.55, 0.72, 0.06, 0, CFG.plate.height + 0.73, CFG.plate.min + 0.16);
+  }
+
+  function addStaticBox(hx, hy, hz, x, y, z) {
+    var body = new CANNON.Body({ mass: 0 });
+    body.type = CANNON.Body.STATIC;
+    body.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)));
+    body.position.set(x, y, z);
+    world.add(body);
+    return body;
+  }
+
+  /* ---------------- 硬币 ---------------- */
+  var coins = [];
+  var pool = [];
+
+  function makeCoinObject() {
+    var mesh = new THREE.Mesh(coinGeo, MAT.coin);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    var body = new CANNON.Body({ mass: 1, material: COIN_MAT });
+    var shape = new CANNON.Cylinder(CFG.coinR, CFG.coinR, CFG.coinT, 12);
+    var q = new CANNON.Quaternion();
+    q.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), Math.PI / 2);
+    shape.transformAllPoints(new CANNON.Vec3(), q);
+    body.addShape(shape);
+    body.linearDamping = 0.02;
+    body.angularDamping = 0.16;
+
+    return { mesh: mesh, body: body, active: false };
+  }
+
+  function spawnCoin(x, y, z, kick, flat) {
+    var c = pool.length ? pool.pop() : makeCoinObject();
+    var body = c.body;
+
+    body.position.set(x, y, z);
+    var q = new CANNON.Quaternion();
+    if (flat) {
+      // 平放（塔里的硬币）：只有水平朝向的随机，避免歪倒
+      q.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), rand(0, Math.PI * 2));
+    } else {
+      q.setFromEuler(rand(0, Math.PI * 2), rand(0, Math.PI * 2), rand(0, Math.PI * 2), 'XYZ');
+    }
+    body.quaternion.copy(q);
+    if (flat) {
+      body.velocity.set(0, 0, 0);
+      body.angularVelocity.set(0, 0, 0);
+    } else {
+      body.velocity.set(rand(-0.25, 0.25), kick ? -1.6 : 0, rand(-0.25, 0.25));
+      body.angularVelocity.set(rand(-2.5, 2.5), rand(-2.5, 2.5), rand(-2.5, 2.5));
+    }
+    body.force.set(0, 0, 0);
+    body.torque.set(0, 0, 0);
+    body.aabbNeedsUpdate = true;
+
+    world.add(body);
+    c.active = true;
+
+    c.mesh.visible = true;
+    c.mesh.position.set(x, y, z);
+    c.mesh.quaternion.set(q.x, q.y, q.z, q.w);
+    if (flat) {
+      c.mesh.scale.set(1, 1, 1);
+      c.mesh.userData.grow = 1;
+    } else {
+      c.mesh.scale.set(0.6, 0.6, 0.6);
+      c.mesh.userData.grow = 1;
+    }
+
+    coins.push(c);
+    return c;
+  }
+
+  function removeCoin(c, kind) {
+    if (c.active) {
+      world.remove(c.body);
+      c.active = false;
+    }
+    c.mesh.visible = false;
+    var idx = coins.indexOf(c);
+    if (idx >= 0) coins.splice(idx, 1);
+    pool.push(c);
+
+    if (kind === 'pay') {
+      state.collected++;
+      state.wallet++;
+      state.idleT = 0;
+      sfx.collect();
+      popText(new THREE.Vector3(c.mesh.position.x, CFG.tray.y + 1.5, c.mesh.position.z), '+1', 'pay');
+      updateHud();
+      if (state.inserted > 0 && coins.length === 0 && state.wallet <= 0) endGame();
+    } else if (kind === 'lost') {
+      state.recycled++;
+      sfx.lost();
+      popText(new THREE.Vector3(c.mesh.position.x, CFG.tray.y + 1.5, c.mesh.position.z), '回收', 'lost');
+      updateHud();
+    }
+  }
+
+  /* ---------------- 相机适配 ---------------- */
+  var camCenter = new THREE.Vector3(0, 0.35, 4.25);
+  var camDir = new THREE.Vector3(0, 0.47, 0.883).normalize();
+  var camDist = 26;
+
+  function fitCamera() {
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+
+    var pts = [];
+    var xs = [-6.1, 6.1], ys = [-2.75, 2.9], zs = [-2.65, 9.45];
+    for (var a = 0; a < 2; a++) {
+      for (var b = 0; b < 2; b++) {
+        for (var c = 0; c < 2; c++) {
+          pts.push(new THREE.Vector3(xs[a], ys[b], zs[c]));
+        }
+      }
+    }
+
+    var center = new THREE.Vector3(0, 0.2, 3.7);
+    var dist = 26;
+    var tmp = new THREE.Vector3();
+    var right = new THREE.Vector3();
+    var up = new THREE.Vector3();
+    var tx = 1.70;   // 横向最多占 85% 屏幕宽
+    var ty = 1.56;   // 纵向最多占 78% 屏幕高
+    var fovTan = Math.tan(camera.fov * Math.PI / 180 / 2);
+
+    var override = parseFloat((location.search.match(/[?&]d=([\d.]+)/) || [])[1]);
+    if (override > 0) { dist = override; }
+
+    for (var i = 0; i < (override > 0 ? 1 : 16); i++) {
+      camera.position.copy(center).addScaledVector(camDir, dist);
+      camera.lookAt(center);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (var j = 0; j < pts.length; j++) {
+        tmp.copy(pts[j]).project(camera);
+        if (tmp.x < minX) { minX = tmp.x; }
+        if (tmp.x > maxX) { maxX = tmp.x; }
+        if (tmp.y < minY) { minY = tmp.y; }
+        if (tmp.y > maxY) { maxY = tmp.y; }
+      }
+
+      var boxW = maxX - minX;
+      var boxH = maxY - minY;
+      var ratio = Math.max(boxW / tx, boxH / ty);
+      if (!isFinite(ratio) || ratio <= 0) { ratio = 1; }
+
+      var halfH = fovTan * dist;
+      var halfW = halfH * camera.aspect;
+      var cx = (minX + maxX) / 2;
+      var cy = (minY + maxY) / 2;
+
+      right.setFromMatrixColumn(camera.matrixWorld, 0);
+      up.setFromMatrixColumn(camera.matrixWorld, 1);
+      center.addScaledVector(right, cx * halfW * 0.5);
+      center.addScaledVector(up, cy * halfH * 0.5);
+
+      dist *= 1 + (ratio - 1) * 0.5;
+
+      if (Math.abs(ratio - 1) < 0.008 && Math.abs(cx) < 0.006 && Math.abs(cy) < 0.006) { break; }
+    }
+
+    camDist = dist;
+    camCenter.copy(center);
+    camera.position.copy(camCenter).addScaledVector(camDir, camDist);
+    camera.lookAt(camCenter);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+  }
+
+  /* ---------------- 交互 ---------------- */
+  var rayTargets = [];
+
+  function collectRayTargets() {
+    rayTargets.length = 0;
+    rayTargets.push(bedMesh);
+    if (plateSlab) rayTargets.push(plateSlab);
+    for (var i = 0; i < coins.length; i++) {
+      if (coins[i].mesh.visible) rayTargets.push(coins[i].mesh);
+    }
+  }
+
+  function onPointerDown(ev) {
+    if (state.over) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+
+    var rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+    collectRayTargets();
+    var hits = raycaster.intersectObjects(rayTargets, false);
+    if (!hits.length) return;
+
+    insertCoin(hits[0].point);
+  }
+
+  function insertCoin(point) {
+    if (state.over) return;
+
+    if (state.wallet <= 0) {
+      dom.chipWallet.classList.remove('shake');
+      void dom.chipWallet.offsetWidth;
+      dom.chipWallet.classList.add('shake');
+      sfx.deny();
+      return;
+    }
+    if (coins.length >= CFG.maxCoins) {
+      popText(new THREE.Vector3(0, 0.8, 4.4), '台面太挤了');
+      return;
+    }
+
+    var x = clamp(point.x + rand(-0.18, 0.18), -4.25, 4.25);
+    var zMin = Math.max(plateFront + 0.62, CFG.bed.z1 + 0.8);
+    var zMax = Math.min(6.2, CFG.bed.z2 - 0.7);
+    var z = clamp(point.z + rand(-0.3, 0.3), zMin, zMax);
+
+    spawnCoin(x, CFG.spawnY, z, true);
+
+    state.wallet--;
+    state.inserted++;
+    sfx.insert();
+    updateHud();
+    if (dom.hint && !dom.hint.classList.contains('off')) dom.hint.classList.add('off');
+  }
+
+  /* ---------------- 音效 ---------------- */
+  var actx = null;
+
+  function audioCtx() {
+    if (!state.sound) return null;
+    try {
+      if (!actx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        actx = new AC();
+      }
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch (e) { return null; }
+  }
+
+  function tone(freq, dur, type, gain, delay) {
+    var a = audioCtx();
+    if (!a) return;
+    var t0 = a.currentTime + (delay || 0);
+    var o = a.createOscillator();
+    var g = a.createGain();
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(gain || 0.05, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(a.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.04);
+  }
+
+  var sfx = {
+    insert: function () {
+      tone(540, 0.07, 'square', 0.028);
+      tone(920, 0.12, 'triangle', 0.024, 0.035);
+    },
+    collect: function () {
+      tone(660, 0.14, 'triangle', 0.045);
+      tone(990, 0.2, 'triangle', 0.032, 0.075);
+    },
+    lost: function () {
+      tone(220, 0.14, 'sine', 0.025);
+      tone(150, 0.18, 'sine', 0.02, 0.06);
+    },
+    deny: function () {
+      tone(180, 0.16, 'sawtooth', 0.03);
+    }
+  };
+
+  /* ---------------- UI ---------------- */
+  function updateHud() {
+    dom.wallet.textContent = state.wallet;
+    dom.score.textContent = state.collected;
+    dom.ontable.textContent = coins.length;
+    dom.chipWallet.classList.toggle('warn', state.wallet <= 0);
+  }
+
+  function popText(pos, text, kind) {
+    if (!camera) return;
+    var v = pos.clone().project(camera);
+    if (v.z > 1 || v.z < -1) return;
+    var el = document.createElement('div');
+    el.className = 'pop' + (kind === 'lost' ? ' lost' : '');
+    el.textContent = text;
+    el.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+    el.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+    dom.fx.appendChild(el);
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 1000);
+  }
+
+  function endGame() {
+    if (state.over) return;
+    state.over = true;
+    var remain = coins.length;
+    dom.rIn.textContent = state.inserted;
+    dom.rOut.textContent = state.collected;
+    dom.rRec.textContent = state.recycled;
+    dom.rTip.textContent = remain > 0
+      ? '台面还剩 ' + remain + ' 枚硬币没被推下来，它们留在了机器里。'
+      : '硬币全部推落，机器清空了。';
+    dom.result.classList.remove('hide');
+    sfx.deny();
+  }
+
+  function resetGame() {
+    for (var i = coins.length - 1; i >= 0; i--) {
+      var c = coins[i];
+      if (c.active) { world.remove(c.body); c.active = false; }
+      c.mesh.visible = false;
+      pool.push(c);
+    }
+    coins.length = 0;
+
+    state.wallet = CFG.startCoins;
+    state.inserted = 0;
+    state.collected = 0;
+    state.recycled = 0;
+    state.over = false;
+    state.idleT = 0;
+
+    dom.result.classList.add('hide');
+    dom.hint.classList.remove('off');
+    updateHud();
+    seedCoins();
+  }
+
+  // 台面中间：4 摞 × 15 枚，摆成「田」字形的金币塔
+  function seedTower() {
+    var t = CFG.tower;
+    var offs = [[-t.gap, -t.gap], [t.gap, -t.gap], [-t.gap, t.gap], [t.gap, t.gap]];
+    var step = CFG.coinT + 0.004;
+    for (var s = 0; s < offs.length; s++) {
+      for (var k = 0; k < t.perStack; k++) {
+        spawnCoin(t.x + offs[s][0] + rand(-0.012, 0.012),
+                  CFG.coinT / 2 + k * step,
+                  t.z + offs[s][1] + rand(-0.012, 0.012), false, true);
+      }
+    }
+  }
+
+  function seedCoins() {
+    // 推板后面的“补给”币
+    var back = [-3.9, -2.6, -1.3, 0, 1.3, 2.6, 3.9];
+    for (var i = 0; i < back.length; i++) {
+      spawnCoin(back[i] + rand(-0.06, 0.06), 1.2 + rand(0, 0.15), 3.75 + rand(-0.06, 0.06), false, true);
+    }
+    // 台面前段两侧各两排，中间让给金币塔
+    var sides = [-4.3, -3.15, -2.0, 2.0, 3.15, 4.3];
+    for (var j = 0; j < sides.length; j++) {
+      spawnCoin(sides[j] + rand(-0.06, 0.06), 1.1 + rand(0, 0.12), 4.95 + rand(-0.05, 0.05), false, true);
+      spawnCoin(sides[j] + rand(-0.06, 0.06), 1.25 + rand(0, 0.12), 6.15 + rand(-0.05, 0.05), false, true);
+    }
+    seedTower();
+    updateHud();
+  }
+
+  /* ---------------- 主循环 ---------------- */
+  var pushPhase = 0;
+  var plateDir = 1;
+
+  function updatePlate(dt) {
+    var span = CFG.plate.max - CFG.plate.min;
+    var half = span / CFG.plate.speed;
+    pushPhase += dt;
+    var t = pushPhase % (half * 2);
+
+    var dir;
+    if (t < half) {
+      plateFront = CFG.plate.min + CFG.plate.speed * t;
+      dir = 1;
+    } else {
+      plateFront = CFG.plate.max - CFG.plate.speed * (t - half);
+      dir = -1;
+    }
+
+    // 推板到头急停时，落在推板顶上的硬币靠惯性滑下去
+    if (dir !== plateDir) {
+      if (plateDir === 1) { flickCoinsOnPlate(); }
+      plateDir = dir;
+    }
+
+    plateBody.position.set(0, CFG.plate.height / 2, plateFront - CFG.plate.len / 2);
+    plateBody.velocity.set(0, 0, dir * CFG.plate.speed);
+    plateBody.aabbNeedsUpdate = true;
+
+    plateGroup.position.set(0, 0, plateFront - CFG.plate.len / 2);
+  }
+
+  function flickCoinsOnPlate() {
+    var zBack = plateFront - CFG.plate.len - 0.2;
+    for (var i = 0; i < coins.length; i++) {
+      var c = coins[i];
+      if (!c.active) { continue; }
+      var p = c.body.position;
+      if (p.y > 1.0 && p.y < 2.6 && p.z > zBack && p.z < plateFront + 0.5) {
+        c.body.velocity.z += 1.9;
+        c.body.velocity.y += 0.35;
+      }
+    }
+  }
+
+  function stepSim(dt) {
+    updatePlate(dt);
+    world.step(1 / 60, dt, 3);
+
+    for (var i = coins.length - 1; i >= 0; i--) {
+      var c = coins[i];
+      if (!c.active) continue;
+      var p = c.body.position;
+      var v = c.body.velocity;
+
+      if (!isFinite(p.x) || !isFinite(p.y) || !isFinite(p.z)) {
+        removeCoin(c, false);
+        continue;
+      }
+
+      var sp = v.x * v.x + v.y * v.y + v.z * v.z;
+      if (sp > 324) { v.x *= 0.25; v.y *= 0.25; v.z *= 0.25; }
+
+      c.mesh.position.copy(p);
+      c.mesh.quaternion.set(c.body.quaternion.x, c.body.quaternion.y, c.body.quaternion.z, c.body.quaternion.w);
+
+      if (c.mesh.userData.grow) {
+        c.mesh.userData.grow += dt * 8;
+        var s = Math.min(1, c.mesh.userData.grow);
+        c.mesh.scale.set(s, s, s);
+        if (s >= 1) c.mesh.userData.grow = 0;
+      }
+
+      if (p.y < CFG.collectY) {
+        removeCoin(c, Math.abs(p.x) <= CFG.payHalf ? 'pay' : 'lost');
+      }
+    }
+  }
+
+  function checkState(dt) {
+    if (state.over) return;
+    if (state.wallet <= 0) {
+      state.idleT += dt;
+      if (state.idleT > CFG.idleLimit) {
+        endGame();
+      }
+    } else {
+      state.idleT = 0;
+    }
+  }
+
+  var fpsT = 0, fpsN = 0;
+
+  function render(now) {
+    requestAnimationFrame(render);
+
+    var t = now * 0.001;
+    var dt = lastT ? Math.min(t - lastT, 0.05) : 0.016;
+    lastT = t;
+    elapsed = t;
+
+    stepSim(dt);
+    checkState(dt);
+
+    // 轻微呼吸感
+    var breathe = 1 + Math.sin(elapsed * 0.55) * 0.011;
+    camera.position.copy(camCenter).addScaledVector(camDir, camDist * breathe);
+    camera.lookAt(camCenter);
+    camera.updateMatrixWorld(true);
+
+    renderer.render(scene, camera);
+
+    if (DEBUG) {
+      fpsN++;
+      if (elapsed - fpsT > 1) {
+        var stuck = 0;
+        for (var si = 0; si < coins.length; si++) {
+          var pc = coins[si].body.position;
+          if (pc.y > CFG.plate.height + 0.05 && pc.z < plateFront - 0.1) stuck++;
+        }
+        dom.dbg.textContent = 'fps ' + (fpsN / (elapsed - fpsT)).toFixed(0)
+          + ' · coins ' + coins.length
+          + ' · wallet ' + state.wallet
+          + ' · got ' + state.collected
+          + ' · top ' + stuck
+          + ' · dist ' + camDist.toFixed(1)
+          + ' · vw ' + W + 'x' + H
+          + ' · plate ' + plateFront.toFixed(2);
+        fpsT = elapsed; fpsN = 0;
+      }
+    }
+  }
+
+  /* ---------------- 工具 ---------------- */
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  function onResize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(W, H);
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    fitCamera();
+  }
+
+  /* ---------------- 启动 ---------------- */
+  function boot() {
+    buildMachine();
+    initPhysics();
+    fitCamera();
+    seedCoins();
+    updateHud();
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown, false);
+    window.addEventListener('resize', onResize, false);
+    window.addEventListener('orientationchange', function () { setTimeout(onResize, 260); }, false);
+
+    document.getElementById('btn-reset').addEventListener('click', function (e) {
+      e.stopPropagation();
+      resetGame();
+    });
+    document.getElementById('btn-again').addEventListener('click', function (e) {
+      e.stopPropagation();
+      resetGame();
+    });
+    document.getElementById('btn-sound').addEventListener('click', function (e) {
+      e.stopPropagation();
+      state.sound = !state.sound;
+      this.textContent = state.sound ? '音效 开' : '音效 关';
+      this.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
+      if (state.sound) sfx.insert();
+    });
+
+    requestAnimationFrame(render);
+
+    if (DEBUG) {
+      dom.err.textContent = 'ready · coins=' + coins.length;
+    }
+
+    if (/[?&]auto=1/.test(location.search)) {
+      setInterval(function () {
+        if (state.over) { return; }
+        insertCoin({ x: rand(-3.4, 3.4), z: rand(plateFront + 0.9, CFG.bed.z2 - 0.6) });
+      }, 700);
+    }
+
+    // 测试用：故意把硬币丢到推板顶上（推板前沿往后一点，和真实投币反弹的落点一致）
+    if (/[?&]platedrop=1/.test(location.search)) {
+      setInterval(function () {
+        if (state.over) { return; }
+        var dz = Math.max(2.0, plateFront - rand(0.25, 1.1));
+        spawnCoin(rand(-3.6, 3.6), CFG.plate.height + rand(0.4, 1.2), dz, false);
+      }, 900);
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

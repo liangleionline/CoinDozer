@@ -1,0 +1,6 @@
+# 统一 LF：fnOS 上的 cmd/* 是 shell 脚本，CRLF 会直接报 bad interpreter
+* text=auto eol=lf
+
+*.png binary
+*.PNG binary
+*.fpk binary

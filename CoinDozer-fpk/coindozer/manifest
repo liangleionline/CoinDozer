@@ -1,0 +1,14 @@
+appname               = coindozer
+version               = 1.1.1
+display_name          = CoinDozer 推币机
+desc                  = 3D 推币机小游戏。点击台面投币，推板往复把金币推向台沿，落进中间收获口的金币回钱包，掉到两侧回收槽的算损耗。单文件离线运行，不依赖外网。
+platform              = all
+source                = thirdparty
+maintainer            = liangleionline
+distributor           = liangleionline
+desktop_uidir         = ui
+desktop_applaunchname = coindozer.Application
+service_port          = 3877
+ctl_stop              = true
+disable_authorization_path = true
+changelog             = v1.1.1 修复硬币停在推板顶上下不来的问题：推板缩回时由推板后方的空气墙挡住，硬币随推板抽走自然滑落到台面。

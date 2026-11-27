@@ -1,0 +1,17 @@
+# 构建产物：不入库，随 Release 发布
+CoinDozer-推币机.html
+CoinDozer-fpk/coindozer/app/www/index.html
+CoinDozer-fpk/dist/
+
+# 第三方工具与临时验证目录
+CoinDozer-fpk/tools/
+CoinDozer-fpk/verify/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+node_modules/
