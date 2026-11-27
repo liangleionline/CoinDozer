@@ -50,6 +50,18 @@ python build_fpk.py             # 先自动同步 index.html，再产出 dist/co
 
 版本号只写在两处：`CoinDozer-fpk/coindozer/manifest` 的 `version`，和 `CoinDozer-build/template.html` 顶栏的 `vX.Y.Z` 字样（给玩家看）。打包脚本从 manifest 读版本号命名产物。
 
+## 发版
+
+**全流程在本地跑，不依赖 GitHub Actions**（tag 触发的工作流已删掉，避免 CI 失败刷屏）。一条命令：
+
+```powershell
+.\tools\release.ps1              # 构建 html + 打 fpk + 提交 + 推 tag + 上传 Release 附件 + 只留最新 3 个版本
+.\tools\release.ps1 -SkipBuild   # 用现有产物，只推 git 和附件
+.\tools\release.ps1 -SkipGit     # 只重建并刷新 Release 附件
+```
+
+脚本从 `manifest` 的 `version` / `changelog` 取版本号和 Release 说明，GitHub token 从 Windows 凭据管理器（`git:https://github.com`）读，不落盘。
+
 ## 安装到飞牛 fnOS
 
 应用中心 → 手动安装 fpk → 选 Release 里的 `coindozer-<version>.fpk`。桌面上会出现「CoinDozer 推币机」图标，点开是在应用中心窗口里跑的游戏；升级直接装更高版本号的新包，配置保留。
