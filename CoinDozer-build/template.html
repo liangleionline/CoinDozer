@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.2.0</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.0</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -247,17 +247,19 @@
 
   var CFG = {
     startCoins: 60,
-    maxCoins: 150,
+    maxCoins: 170,
     coinR: 0.52,
     coinT: 0.15,
-    bed: { x: 5.0, z1: -2.0, z2: 9.4 },
-    plate: { min: 1.0, max: 5.5, speed: 1.6, len: 2.6, height: 1.25 },
+    bed: { x: 5.0, z1: -2.0, z2: 9.4, end: 9.4 },
+    plate: { min: 2.3, max: 4.55, speed: 1.6, len: 2.6, height: 1.25 },
     tray: { z1: 9.5, z2: 11.6, y: -2.42 },
-    payHalf: 3.2,
+    payHalf: 3.9,
     collectY: -2.02,
     spawnY: 3.1,
     seedCount: 12,
-    tower: { x: 0, z: 7.6, stacks: 4, perStack: 15, gap: 0.55 },
+    tower: { x: 0, z: 6.9, stacks: 4, perStack: 10, gap: 0.55 },
+    shove: { z: 5.9, acc: 55, dur: 0.5, thin: 1.35 },
+    bedFric: 0.12,
     idleLimit: 12
   };
 
@@ -618,7 +620,7 @@
     world.broadphase = new (CANNON.SAPBroadphase || CANNON.NaiveBroadphase)(world);
     world.solver.iterations = 18;
     world.solver.tolerance = 0.002;
-    world.defaultContactMaterial.friction = 0.22;
+    world.defaultContactMaterial.friction = CFG.bedFric;
     world.defaultContactMaterial.restitution = 0.03;
     world.defaultContactMaterial.contactEquationStiffness = 1e7;
     world.defaultContactMaterial.contactEquationRelaxation = 4;
@@ -633,7 +635,7 @@
     }));
 
     // 台面
-    addStaticBox(5.05, 0.2, 5.75, 0, -0.2, 3.7);
+    addStaticBox(5.05, 0.2, (CFG.bed.end - CFG.bed.z1) / 2, 0, -0.2, (CFG.bed.end + CFG.bed.z1) / 2);
     // 左右围栏
     addStaticBox(0.15, 0.63, 5.75, -5.03, 0.62, 3.7);
     addStaticBox(0.15, 0.63, 5.75, 5.03, 0.62, 3.7);
@@ -776,7 +778,7 @@
     var tmp = new THREE.Vector3();
     var right = new THREE.Vector3();
     var up = new THREE.Vector3();
-    var tx = (W / H < 0.9) ? 1.45 : 1.70;   // 横向最多占比（竖屏更满）
+    var tx = (W / H < 0.9) ? 1.86 : 1.70;   // 横向最多占比（竖屏更满，边上的围栏可以贴边）
     var ty = 1.56;   // 纵向最多占 78% 屏幕高
     // 竖屏时抬高机位，让加长后的台面纵深在画面里占更多高度
     var dirUse = (W / H < 0.9)
@@ -876,7 +878,7 @@
 
     var x = clamp(point.x + rand(-0.18, 0.18), -4.25, 4.25);
     var zMin = Math.max(plateFront + 0.62, CFG.bed.z1 + 0.8);
-    var zMax = CFG.bed.z2 - 0.8;
+    var zMax = CFG.bed.end - 0.35;
     var z = clamp(point.z + rand(-0.3, 0.3), zMin, zMax);
 
     spawnCoin(x, CFG.spawnY, z, true);
@@ -1013,19 +1015,23 @@
   }
 
   function seedCoins() {
-    // 台面中后段三条横排铺底，行/列间距都大于币径，避免开局互相挤压翻倒
+    // 推板行程减半后，台面前段成了主要存币区，散币按 1.15~1.2 的行列间距铺开
     var xs = [-4.02, -2.87, -1.72, -0.57, 0.57, 1.72, 2.87, 4.02];
-    var rows = [2.55, 3.75, 4.95];
+    var rows = [3.6, 4.9, 8.55];           // 推板前、塔前缓冲带、台沿前段各一排
     for (var r = 0; r < rows.length; r++) {
       for (var i = 0; i < xs.length; i++) {
         spawnCoin(xs[i] + rand(-0.04, 0.04), 1.22 + rand(0, 0.12), rows[r] + rand(-0.04, 0.04), false, true);
       }
     }
-    // 台沿前段两侧各一排，中间那截让给金币塔
+    // 台沿前段再压一层，开局就是一片厚币区
+    for (var q = 0; q < xs.length; q++) {
+      spawnCoin(xs[q] + rand(-0.05, 0.05), 1.46 + rand(0, 0.1), 8.55 + rand(-0.05, 0.05), false, true);
+    }
+    // 金币塔两侧，前后各一排，中间那截让给塔
     var sides = [-4.3, -3.15, -2.0, 2.0, 3.15, 4.3];
     for (var j = 0; j < sides.length; j++) {
-      spawnCoin(sides[j] + rand(-0.05, 0.05), 1.2 + rand(0, 0.12), 8.32 + rand(-0.04, 0.04), false, true);
-      spawnCoin(sides[j] + rand(-0.05, 0.05), 1.24 + rand(0, 0.12), 8.8 + rand(-0.04, 0.04), false, true);
+      spawnCoin(sides[j] + rand(-0.05, 0.05), 1.2 + rand(0, 0.12), 5.4 + rand(-0.04, 0.04), false, true);
+      spawnCoin(sides[j] + rand(-0.05, 0.05), 1.24 + rand(0, 0.12), 7.4 + rand(-0.04, 0.04), false, true);
     }
     seedTower();
     updateHud();
@@ -1034,6 +1040,7 @@
   /* ---------------- 主循环 ---------------- */
   var pushPhase = 0;
   var plateDir = 1;
+  var nudgeCalls = 0, nudgeHits = 0, nudgeT = 0;
 
   function updatePlate(dt) {
     var span = CFG.plate.max - CFG.plate.min;
@@ -1052,7 +1059,7 @@
 
     // 推板到头急停时，落在推板顶上的硬币靠惯性滑下去
     if (dir !== plateDir) {
-      if (plateDir === 1) { flickCoinsOnPlate(); }
+      if (plateDir === 1) { flickCoinsOnPlate(); armShove(); }
       plateDir = dir;
     }
 
@@ -1063,8 +1070,7 @@
     plateGroup.position.set(0, 0, plateFront - CFG.plate.len / 2);
   }
 
-  function flickCoinsOnPlate() {
-    // 只甩「真正躺在推板顶面」的币：高度贴着板顶，前后落在板身范围内，
+  function flickCoinsOnPlate() {    // 只甩「真正躺在推板顶面」的币：高度贴着板顶，前后落在板身范围内，
     // 否则台面前段的币（比如金币塔）会被误甩出去。
     var zBack = plateFront - CFG.plate.len - 0.1;
     var yLo = CFG.plate.height + 0.03;
@@ -1080,8 +1086,40 @@
     }
   }
 
+  // 推板到头那一瞬，台面前段会跟着「顿」一下，持续 sh.dur 秒。
+  // 行程减半后推板够不到前段的币，没有这一下，前段的币会一直躺着、永远挪不到台沿。
+  function armShove() {
+    nudgeT = CFG.shove.dur;
+    nudgeCalls++;
+  }
+
+  // 每帧给前段贴台的币一点向前的推力（按纵深渐强），像机器底下的传送带。
+  // 叠加的力能顶住薄薄一层台面摩擦，币才会一层层往台沿滚、翻下去；
+  // 金币塔所在的方框跳过，免得整座塔被推着滑走。
+  function applyShove(dt) {
+    if (nudgeT <= 0) { return; }
+    nudgeT -= dt;
+    var sh = CFG.shove;
+    var span = Math.max(0.4, CFG.bed.end - sh.z);
+    var txl = Math.abs(CFG.tower.x) + 1.85;
+    var tz1 = CFG.tower.z - 1.15, tz2 = CFG.tower.z + 1.15;
+    for (var i = 0; i < coins.length; i++) {
+      var c = coins[i];
+      if (!c.active) { continue; }
+      var p = c.body.position;
+      if (p.y > sh.thin || p.z < sh.z) { continue; }
+      if (Math.abs(p.x) < txl && p.z > tz1 && p.z < tz2) { continue; }
+      // 越靠台沿越狠（二次曲线）：台沿那一圈币被赶下去，里面的大片币堆基本原地不动，
+      // 这样台面一直是「前边一大片币、台沿慢慢漏」的样子，而不是被整片推空。
+      var k = Math.min(1, (p.z - sh.z) / span);
+      c.body.force.z += c.body.mass * sh.acc * (0.06 + 0.94 * k * k);
+      nudgeHits++;
+    }
+  }
+
   function stepSim(dt) {
     updatePlate(dt);
+    applyShove(dt);
     world.step(1 / 60, dt, 3);
 
     for (var i = coins.length - 1; i >= 0; i--) {
@@ -1184,6 +1222,33 @@
 
   /* ---------------- 启动 ---------------- */
   function boot() {
+    if (/[?&]bench=/.test(location.search)) {
+      var sd0 = 20261127;
+      Math.random = function () {
+        sd0 = (sd0 * 1103515245 + 12345) % 2147483648;
+        return sd0 / 2147483648;
+      };
+    }
+    // 调参用：URL 上直接改几何/推力，省得每次重建
+    (function () {
+      function num(k) {
+        var m = new RegExp('[?&]' + k + '=([-0-9.]+)').exec(location.search);
+        return m ? parseFloat(m[1]) : null;
+      }
+      var v;
+      if ((v = num('pmax')) !== null) { CFG.plate.max = v; }
+      if ((v = num('pmin')) !== null) { CFG.plate.min = v; }
+      if ((v = num('tower')) !== null) { CFG.tower.z = v; }
+      if ((v = num('shv')) !== null) { CFG.shove.acc = v; }
+      if ((v = num('shz')) !== null) { CFG.shove.z = v; }
+      if ((v = num('shdur')) !== null) { CFG.shove.dur = v; }
+      if ((v = num('thin')) !== null) { CFG.shove.thin = v; }
+      if ((v = num('bend')) !== null) { CFG.bed.end = v; }
+      if ((v = num('fric')) !== null) { CFG.bedFric = v; }
+      if ((v = num('cap')) !== null) { CFG.maxCoins = v; }
+      if ((v = num('start')) !== null) { CFG.startCoins = state.wallet = v; }
+      if ((v = num('pay')) !== null) { CFG.payHalf = v; }
+    })();
     buildMachine();
     initPhysics();
     fitCamera();
@@ -1211,6 +1276,44 @@
     });
 
     requestAnimationFrame(render);
+
+    // 测试用：?bench=秒数 —— 固定随机种子 + 固定步长离线跑完整局，结果写进 <title> 方便抓取
+    if (/[?&]bench=/.test(location.search)) {
+      var secs = parseFloat((/[?&]bench=([0-9.]+)/.exec(location.search) || [])[1]) || 60;
+      var ins = 0, hitZero = -1, bstep = 1 / 60, nextDrop = 0;
+      for (var bi = 0; bi < secs * 60; bi++) {
+        var bt = bi * bstep;
+        if (bt >= nextDrop) {
+          nextDrop += 0.7;
+          var bBefore = state.inserted;
+          insertCoin({ x: rand(-3.4, 3.4), z: rand(plateFront + 0.9, CFG.bed.z2 - 0.6) });
+          if (state.inserted > bBefore) { ins++; }
+        }
+        stepSim(bstep);
+        if (hitZero < 0 && state.wallet <= 0) { hitZero = bt; }
+      }
+      var bNear = 0, bMaxZ = -99, bHigh = 0, bSleep = 0;
+      for (var bk = 0; bk < coins.length; bk++) {
+        var bp = coins[bk].body.position;
+        if (bp.z > 8.4) { bNear++; }
+        if (bp.z > bMaxZ) { bMaxZ = bp.z; }
+        if (bp.y > 0.5) { bHigh++; }
+        if (coins[bk].body.sleepState === 2) { bSleep++; }
+      }
+      var bLine = 'BENCH t=' + secs + ' ins=' + ins + ' got=' + state.collected +
+        ' lost=' + state.recycled + ' coins=' + coins.length +
+        ' wallet=' + state.wallet + ' zeroAt=' + (hitZero < 0 ? '-' : hitZero.toFixed(1)) +
+        ' near=' + bNear + ' zmax=' + bMaxZ.toFixed(2) + ' high=' + bHigh +
+        ' sh=' + nudgeCalls + '/' + nudgeHits + ' sleep=' + bSleep;
+      document.title = bLine;
+      if (dom.err) {
+        dom.err.textContent = bLine;
+        dom.err.style.cssText = 'display:block;position:fixed;left:8px;bottom:8px;right:auto;' +
+          'width:auto;max-width:96vw;white-space:pre;background:#000;color:#7CFC7C;' +
+          'font:700 16px/1.4 monospace;padding:6px 10px;z-index:999;border-radius:6px';
+      }
+      return;
+    }
 
     if (DEBUG) {
       dom.err.textContent = 'ready · coins=' + coins.length;
