@@ -25,6 +25,7 @@ MTIME = 1795782000  # 固定时间戳，便于复现
 def sync_www():
     """把 CoinDozer-build 构建出的单文件网页同步进 app/www/index.html（构建产物不纳入版本库）。"""
     dst = os.path.join(SRC, 'app', 'www', 'index.html')
+    os.makedirs(os.path.dirname(dst), exist_ok=True)  # 空目录不入库，CI 里需要自己建
     if not os.path.isfile(HTML_SRC):
         sys.stderr.write('warning: %s 不存在，沿用现有 index.html\n' % HTML_SRC)
         return
