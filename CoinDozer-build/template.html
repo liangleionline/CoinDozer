@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.9</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.10</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -672,12 +672,14 @@
     world.defaultContactMaterial.contactEquationStiffness = 1.2e7;
     world.defaultContactMaterial.contactEquationRelaxation = 3;
 
-    // 币与币之间更「咬合」，让金币塔能立住：摩擦拉高、完全不弹，接触做得更硬
+    // 币与币之间：摩擦别太高。摩擦一大，后面的币撞上来会被前一枚币的币缘「咬住」，
+    // 力全变成往上抬——币就拱起来、叠成两层，看着是「后边的推不动前边的」。
+    // 现在让币之间偏「滑」一点，力沿台面传下去，币滚着走而不是摞着走。
     COIN_MAT = new CANNON.Material('coin');
     world.addContactMaterial(new CANNON.ContactMaterial(COIN_MAT, COIN_MAT, {
-      friction: 0.45,
+      friction: 0.34,
       restitution: 0,
-      contactEquationStiffness: 2e7,
+      contactEquationStiffness: 1.5e7,
       contactEquationRelaxation: 3
     }));
 
@@ -1217,6 +1219,11 @@
 
       var sp = v.x * v.x + v.y * v.y + v.z * v.z;
       if (sp > 324) { v.x *= 0.25; v.y *= 0.25; v.z *= 0.25; }
+
+      // 反「拱起」：币被后面的币顶到，接触法线偏上时就会往上窜、再落到旁边的币上叠成两层。
+      // 这里把向上的速度压住（只是不让币往上窜，往下掉完全不受影响），
+      // 币就只能贴着台面往前滑/滚，力沿着台面传下去。
+      if (v.y > 0.9) { v.y = 0.9; }
 
       // 翘起来的币要像真币一样「自己倒回去」：真硬币不会立在边上或斜插在币堆里。
       // 做法：对几乎静止、但厚度轴明显偏离竖直的币，给一个绕水平轴回正的角速度，
