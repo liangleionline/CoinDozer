@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.7</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.8</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -58990,7 +58990,7 @@
     shove: { z: 4.6, acc: 55, dur: 0.5, thin: 1.35 },
     bedFric: 0.30,
     timeScale: 1.3333,
-    dropZ: 6.0,
+    dropZ: 2.9,
     idleLimit: 12
   };
 
@@ -59657,10 +59657,10 @@
       return;
     }
 
-    // 落币只认手指的 x（横向瞄准），纵深固定在台面「最里」那一档：
-    // 再往里就落到推板后面去了（推板永远够不到、币会卡死在那儿），
-    // 所以固定成 dropZ = 推板最前伸位置(4.55) 之后 0.85 这一档：任何时刻落币都不会被推板压住，
-    // 又正好落在推边传送带的范围内，落下就往前滑、跟着币流走向台沿。
+    // 落币只认手指的 x（横向瞄准），纵深固定在最里面那一档：
+    // 就是推板缩到最里时前沿（CFG.plate.min = 2.3）再往前 0.6 的位置——
+    // 币落在推板正前方，推板下一趟往前推就直接带着它走，真机也是这个落点。
+    // 再往里（<2.3）就落到推板身后了，推板永远够不到，币会卡死在那儿。
     var x = clamp(point.x + rand(-0.18, 0.18), -4.25, 4.25);
     var z = CFG.dropZ + rand(-0.22, 0.22);
 
