@@ -6,11 +6,9 @@ platform              = all
 source                = thirdparty
 maintainer            = liangleionline
 distributor           = liangleionline
-distributor_url       = https://github.com/liangleionline
 desktop_uidir         = ui
 desktop_applaunchname = coindozer.Application
 service_port          = 3877
 ctl_stop              = true
-checkport             = false
 disable_authorization_path = true
-changelog             = v1.3.30 币与币摩擦和币与台面摩擦彻底解耦后单独调参：台面一直保持 0.05 的极滑，币与币之间从 0.05 一路加 0.2 / 2.0 / 5.0 / 10.0 逐档试，最终停在 5.0——台面上币几乎不互相滑动，整片币跟着推板往前挪，后币顶起前币拱起来的问题消失；10.0 反而过锁，币块容易卡死不往前。同时把投币触摸区放大：以前射线必须打到台面、推板或币才投得进去，打不中就改成把射线投到台面高度取交点 x 当瞄准，纵深仍固定，所以接币盘和屏幕下方空白也能点了，掉落逻辑和之前完全一致。本版另修了安装包：补上 wizard 安装向导页、加 checkport=false，避免应用中心因为 wizard 缺失或端口被占而拒装。
+changelog             = v1.3.30 币-币摩擦与台面摩擦解耦后单独调到 5.0（台面 0.05 极滑、币之间咬紧），整片币跟着推板走、不再拱起；投币触摸区扩到接币盘和屏幕下方。

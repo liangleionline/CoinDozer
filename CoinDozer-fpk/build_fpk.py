@@ -110,16 +110,6 @@ def main():
         for name in ('privilege', 'resource'):
             with open(os.path.join(SRC, 'config', name), 'rb') as fh:
                 add_file(tar, 'config/' + name, fh.read(), 0o644)
-        # wizard/ 是安装向导：真实第三方 fpk（如 fn-knock）都会带，
-        # fnpack 的打包检查也要求这个目录存在，缺了可能被应用中心判为格式不全。
-        add_dir(tar, 'wizard')
-        wizard_dir = os.path.join(SRC, 'wizard')
-        if os.path.isdir(wizard_dir):
-            for name in sorted(os.listdir(wizard_dir)):
-                path = os.path.join(wizard_dir, name)
-                if os.path.isfile(path):
-                    with open(path, 'rb') as fh:
-                        add_file(tar, 'wizard/' + name, fh.read(), 0o644)
         for name in ('ICON.PNG', 'ICON_256.PNG'):
             with open(os.path.join(SRC, name), 'rb') as fh:
                 add_file(tar, name, fh.read(), 0o644)
