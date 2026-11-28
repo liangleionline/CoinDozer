@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.4</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.5</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -258,7 +258,7 @@
     collectY: -2.02,
     spawnY: 2.2,
     seedCount: 12,
-    tower: { x: 0, z: 6.9, stacks: 4, perStack: 10, gap: 0.55 },
+    tower: { x: 0, z: 6.9, stacks: 0, perStack: 10, gap: 0.55 },
     shove: { z: 5.9, acc: 55, dur: 0.5, thin: 1.35 },
     bedFric: 0.30,
     timeScale: 2,
@@ -1051,41 +1051,23 @@
     seedCoins();
   }
 
-  // 台面中间：4 摞 × 15 枚，摆成「田」字形的金币塔
-  function seedTower() {
-    var t = CFG.tower;
-    var offs = [[-t.gap, -t.gap], [t.gap, -t.gap], [-t.gap, t.gap], [t.gap, t.gap]];
-    var step = CFG.coinT + 0.004;
-    for (var s = 0; s < offs.length; s++) {
-      for (var k = 0; k < t.perStack; k++) {
-        spawnCoin(t.x + offs[s][0] + rand(-0.012, 0.012),
-                  CFG.coinT / 2 + k * step,
-                  t.z + offs[s][1] + rand(-0.012, 0.012), false, true);
-      }
-    }
-  }
-
+  // 开局铺台：不再堆金币塔，整个台面按行列铺平（币多了就叠得高、接触多，越容易卡）
   function seedCoins() {
-    // 推板行程减半后，台面前段成了主要存币区，散币按 1.15~1.2 的行列间距铺开
-    // 铺的时候贴着台面放：以前从 1.2 高处砸下来，一弹就把旁边的金币塔撞倒
-    var xs = [-4.02, -2.87, -1.72, -0.57, 0.57, 1.72, 2.87, 4.02];
-    var rows = [3.6, 4.9, 8.55];           // 推板前、塔前缓冲带、台沿前段各一排
+    var xs = [-4.6, -3.45, -2.3, -1.15, 0, 1.15, 2.3, 3.45, 4.6];
+    var rows = [3.6, 4.75, 5.9, 7.05, 8.2, 9.05];
+    // 贴台面放（不要从高处砸下来，否则会相互弹飞）
     for (var r = 0; r < rows.length; r++) {
       for (var i = 0; i < xs.length; i++) {
-        spawnCoin(xs[i] + rand(-0.04, 0.04), 0.42 + rand(0, 0.06), rows[r] + rand(-0.04, 0.04), false, true);
+        spawnCoin(xs[i] + rand(-0.04, 0.04), 0.42 + rand(0, 0.06),
+                  rows[r] + rand(-0.04, 0.04), false, true);
       }
     }
-    // 台沿前段再压一层，开局就是一片厚币区
-    for (var q = 0; q < xs.length; q++) {
-      spawnCoin(xs[q] + rand(-0.05, 0.05), 0.60 + rand(0, 0.05), 8.55 + rand(-0.05, 0.05), false, true);
+    // 交错的半层：台沿前段与中段各补一排，铺满又不至于叠高
+    var mid = [-4.02, -2.87, -1.72, -0.57, 0.57, 1.72, 2.87, 4.02];
+    for (var m = 0; m < mid.length; m++) {
+      spawnCoin(mid[m] + rand(-0.05, 0.05), 0.60 + rand(0, 0.05), 8.6 + rand(-0.05, 0.05), false, true);
+      spawnCoin(mid[m] + rand(-0.05, 0.05), 0.60 + rand(0, 0.05), 5.9 + rand(-0.05, 0.05), false, true);
     }
-    // 金币塔两侧，前后各一排，中间那截让给塔
-    var sides = [-4.3, -3.15, -2.0, 2.0, 3.15, 4.3];
-    for (var j = 0; j < sides.length; j++) {
-      spawnCoin(sides[j] + rand(-0.05, 0.05), 0.40 + rand(0, 0.06), 5.4 + rand(-0.04, 0.04), false, true);
-      spawnCoin(sides[j] + rand(-0.05, 0.05), 0.40 + rand(0, 0.06), 7.4 + rand(-0.04, 0.04), false, true);
-    }
-    seedTower();
     updateHud();
   }
 
@@ -1156,20 +1138,24 @@
     var span = Math.max(0.4, CFG.bed.end - sh.z);
     var txl = Math.abs(CFG.tower.x) + 1.85;
     var tz1 = CFG.tower.z - 1.15, tz2 = CFG.tower.z + 1.15;
+    var hasTower = CFG.tower.stacks > 0;
     for (var i = 0; i < coins.length; i++) {
       var c = coins[i];
       if (!c.active) { continue; }
       var p = c.body.position;
       if (p.y > sh.thin || p.z < sh.z) { continue; }
-      if (Math.abs(p.x) < txl && p.z > tz1 && p.z < tz2) { continue; }
+      if (hasTower && Math.abs(p.x) < txl && p.z > tz1 && p.z < tz2) { continue; }
       // 越靠台沿越狠（二次曲线）：台沿那一圈币被赶下去，里面的大片币堆基本原地不动，
       // 这样台面一直是「前边一大片币、台沿慢慢漏」的样子，而不是被整片推空。
       var k = Math.min(1, (p.z - sh.z) / span);
       // 塔的落脚区外面再留半米缓冲：推力从 0 渐强，币不会一头撞在「推不动的墙」上被顶得立起来
-      var gx = Math.max(0, Math.abs(p.x) - txl);
-      var gz = Math.max(tz1 - p.z, p.z - tz2, 0);
-      var gd = Math.sqrt(gx * gx + gz * gz);
-      var soft = Math.min(1, gd / 0.5);
+      var soft = 1;
+      if (hasTower) {
+        var gx = Math.max(0, Math.abs(p.x) - txl);
+        var gz = Math.max(tz1 - p.z, p.z - tz2, 0);
+        var gd = Math.sqrt(gx * gx + gz * gz);
+        soft = Math.min(1, gd / 0.5);
+      }
       c.body.wakeUp();
       c.body.force.z += c.body.mass * sh.acc * (0.06 + 0.94 * k * k) * soft;
       nudgeHits++;
