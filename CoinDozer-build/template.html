@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.1</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.2</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -661,8 +661,8 @@
     // 迭代数拉高、容差收紧：薄圆片叠起来最怕迭代不够，会互相挤穿、互相顶起来
     world.solver.iterations = 28;
     world.solver.tolerance = 0.001;
-    // 静止的币直接睡死，台面和金币塔才不会一直「飘」
-    world.allowSleep = true;
+    // 不做刚体休眠：睡着的刚体不参与窄相位，推板会穿过去（详见 makeCoinObject）
+    world.allowSleep = false;
     world.defaultContactMaterial.friction = CFG.bedFric;
     world.defaultContactMaterial.restitution = 0;
     world.defaultContactMaterial.contactEquationStiffness = 1.2e7;
@@ -725,9 +725,9 @@
     // 阻尼调大一点，币被撞一下就滑很远、转很疯的「塑料感」会明显收敛
     body.linearDamping = 0.06;
     body.angularDamping = 0.42;
-    body.allowSleep = true;
-    body.sleepSpeedLimit = 0.22;
-    body.sleepTimeLimit = 0.45;
+    // 千万不要让币进入休眠：Cannon 里睡着的刚体不参与窄相位碰撞，
+    // 推板（kinematic）会直接从睡着的币身上穿过去、币和币之间也会互相插进去
+    body.allowSleep = false;
 
     return { mesh: mesh, body: body, active: false };
   }
