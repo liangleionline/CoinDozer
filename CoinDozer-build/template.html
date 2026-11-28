@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.6</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.7</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -210,7 +210,7 @@
   </div>
 </header>
 
-<div id="hint"><i class="dot"></i>点击台面投币 · 落在中间收获口的才算收回</div>
+<div id="hint"><i class="dot"></i>点左右位置选落点 · 金币从台面最里侧固定落下 · 落进中间收获口才算收回</div>
 
 <div id="result" class="hide">
   <div class="card">
@@ -259,9 +259,10 @@
     spawnY: 2.2,
     seedCount: 12,
     tower: { x: 0, z: 6.9, stacks: 0, perStack: 10, gap: 0.55 },
-    shove: { z: 5.9, acc: 55, dur: 0.5, thin: 1.35 },
+    shove: { z: 4.6, acc: 55, dur: 0.5, thin: 1.35 },
     bedFric: 0.30,
     timeScale: 1.3333,
+    dropZ: 6.0,
     idleLimit: 12
   };
 
@@ -928,12 +929,27 @@
       return;
     }
 
+    // 落币只认手指的 x（横向瞄准），纵深固定在台面「最里」那一档：
+    // 再往里就落到推板后面去了（推板永远够不到、币会卡死在那儿），
+    // 所以固定成 dropZ = 推板最前伸位置(4.55) 之后 0.85 这一档：任何时刻落币都不会被推板压住，
+    // 又正好落在推边传送带的范围内，落下就往前滑、跟着币流走向台沿。
     var x = clamp(point.x + rand(-0.18, 0.18), -4.25, 4.25);
-    var zMin = Math.max(plateFront + 0.62, CFG.bed.z1 + 0.8);
-    var zMax = CFG.bed.end - 0.35;
-    var z = clamp(point.z + rand(-0.3, 0.3), zMin, zMax);
+    var z = CFG.dropZ + rand(-0.22, 0.22);
 
     spawnCoin(x, CFG.spawnY, z, true);
+
+    // 像真机那样「平着」落进台面：只随机朝向 + 轻微前滑，
+    // 不然币从高处带着乱转让进同一档纵深，很容易在落点叠成一堵立币墙。
+    var cNew = coins[coins.length - 1];
+    if (cNew && cNew.body) {
+      var bNew = cNew.body;
+      var qNew = new CANNON.Quaternion();
+      qNew.setFromEuler(rand(-0.14, 0.14), rand(0, Math.PI * 2), rand(-0.14, 0.14), 'XYZ');
+      bNew.quaternion.copy(qNew);
+      bNew.velocity.set(rand(-0.12, 0.12), -2.2, 0.55);
+      bNew.angularVelocity.set(rand(-0.7, 0.7), rand(-1.4, 1.4), rand(-0.7, 0.7));
+      bNew.aabbNeedsUpdate = true;
+    }
 
     state.wallet--;
     state.inserted++;
@@ -1341,6 +1357,7 @@
       if ((v = num('cap')) !== null) { CFG.maxCoins = v; }
       if ((v = num('start')) !== null) { CFG.startCoins = state.wallet = v; }
       if ((v = num('pay')) !== null) { CFG.payHalf = v; }
+      if ((v = num('dz')) !== null) { CFG.dropZ = v; }
     })();
     buildMachine();
     initPhysics();
