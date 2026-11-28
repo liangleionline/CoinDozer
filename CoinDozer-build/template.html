@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.0</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.1</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -255,11 +255,11 @@
     tray: { z1: 9.5, z2: 11.6, y: -2.42 },
     payHalf: 3.9,
     collectY: -2.02,
-    spawnY: 3.1,
+    spawnY: 2.2,
     seedCount: 12,
     tower: { x: 0, z: 6.9, stacks: 4, perStack: 10, gap: 0.55 },
     shove: { z: 5.9, acc: 55, dur: 0.5, thin: 1.35 },
-    bedFric: 0.12,
+    bedFric: 0.30,
     idleLimit: 12
   };
 
@@ -492,10 +492,50 @@
     return new THREE.CanvasTexture(cv);
   }
 
+  function makeEnvCube() {
+    // 便宜的环境贴图：顶上一块暖白光源、四周深沉的冷色、底下压暗。
+    // 金属材质没有反射就会像喷了金漆的塑料，这里用 canvas 画六面顶替 HDR。
+    var S = 128;
+    function face(kind) {
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      var c = cv.getContext('2d');
+      var g;
+      if (kind === 'top') {
+        g = c.createRadialGradient(S * 0.5, S * 0.45, 2, S * 0.5, S * 0.5, S * 0.72);
+        g.addColorStop(0, '#fffdf6');
+        g.addColorStop(0.5, '#f0dcb4');
+        g.addColorStop(1, '#6d6255');
+      } else if (kind === 'bottom') {
+        g = c.createLinearGradient(0, 0, 0, S);
+        g.addColorStop(0, '#3a3d44');
+        g.addColorStop(1, '#0d0f12');
+      } else {
+        g = c.createLinearGradient(0, 0, 0, S);
+        g.addColorStop(0, '#fff6e4');
+        g.addColorStop(0.20, '#c3c9d2');
+        g.addColorStop(0.48, '#5d6a7a');
+        g.addColorStop(0.76, '#1a212a');
+        g.addColorStop(1, '#090d12');
+      }
+      c.fillStyle = g;
+      c.fillRect(0, 0, S, S);
+      return cv;
+    }
+    var tex = new THREE.CubeTexture([
+      face('side'), face('side'), face('top'), face('bottom'), face('side'), face('side')
+    ]);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   var coinTex = makeCoinTexture();
+  var coinEnv = makeEnvCube();
 
   var MAT = {
-    coin: new THREE.MeshStandardMaterial({ map: coinTex, metalness: 0.34, roughness: 0.36 }),
+    coin: new THREE.MeshStandardMaterial({
+      map: coinTex, metalness: 0.82, roughness: 0.40, envMap: coinEnv, envMapIntensity: 0.92
+    }),
     bed: new THREE.MeshStandardMaterial({ color: 0x2b3543, metalness: 0.55, roughness: 0.44 }),
     cabinet: new THREE.MeshStandardMaterial({ color: 0x111a25, metalness: 0.28, roughness: 0.72 }),
     trayFloor: new THREE.MeshStandardMaterial({ color: 0x1d2734, metalness: 0.38, roughness: 0.58 }),
@@ -618,20 +658,23 @@
     world = new CANNON.World();
     world.gravity.set(0, -9.8, 0);
     world.broadphase = new (CANNON.SAPBroadphase || CANNON.NaiveBroadphase)(world);
-    world.solver.iterations = 18;
-    world.solver.tolerance = 0.002;
+    // 迭代数拉高、容差收紧：薄圆片叠起来最怕迭代不够，会互相挤穿、互相顶起来
+    world.solver.iterations = 28;
+    world.solver.tolerance = 0.001;
+    // 静止的币直接睡死，台面和金币塔才不会一直「飘」
+    world.allowSleep = true;
     world.defaultContactMaterial.friction = CFG.bedFric;
-    world.defaultContactMaterial.restitution = 0.03;
-    world.defaultContactMaterial.contactEquationStiffness = 1e7;
-    world.defaultContactMaterial.contactEquationRelaxation = 4;
+    world.defaultContactMaterial.restitution = 0;
+    world.defaultContactMaterial.contactEquationStiffness = 1.2e7;
+    world.defaultContactMaterial.contactEquationRelaxation = 3;
 
-    // 币与币之间更「咬合」，让金币塔能立住
+    // 币与币之间更「咬合」，让金币塔能立住：摩擦拉高、完全不弹，接触做得更硬
     COIN_MAT = new CANNON.Material('coin');
     world.addContactMaterial(new CANNON.ContactMaterial(COIN_MAT, COIN_MAT, {
-      friction: 0.52,
-      restitution: 0.01,
-      contactEquationStiffness: 1e7,
-      contactEquationRelaxation: 4
+      friction: 0.45,
+      restitution: 0,
+      contactEquationStiffness: 2e7,
+      contactEquationRelaxation: 3
     }));
 
     // 台面
@@ -673,14 +716,18 @@
     mesh.receiveShadow = true;
     scene.add(mesh);
 
-    var body = new CANNON.Body({ mass: 1, material: COIN_MAT });
-    var shape = new CANNON.Cylinder(CFG.coinR, CFG.coinR, CFG.coinT, 12);
+    var body = new CANNON.Body({ mass: 1.6, material: COIN_MAT });
+    var shape = new CANNON.Cylinder(CFG.coinR, CFG.coinR, CFG.coinT, 16);
     var q = new CANNON.Quaternion();
     q.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), Math.PI / 2);
     shape.transformAllPoints(new CANNON.Vec3(), q);
     body.addShape(shape);
-    body.linearDamping = 0.02;
-    body.angularDamping = 0.16;
+    // 阻尼调大一点，币被撞一下就滑很远、转很疯的「塑料感」会明显收敛
+    body.linearDamping = 0.06;
+    body.angularDamping = 0.42;
+    body.allowSleep = true;
+    body.sleepSpeedLimit = 0.22;
+    body.sleepTimeLimit = 0.45;
 
     return { mesh: mesh, body: body, active: false };
   }
@@ -708,6 +755,8 @@
     body.force.set(0, 0, 0);
     body.torque.set(0, 0, 0);
     body.aabbNeedsUpdate = true;
+    // 复用池子里的币可能还在「睡」，不清醒过来会原地悬着不掉
+    body.wakeUp();
 
     world.add(body);
     c.active = true;
@@ -1016,22 +1065,23 @@
 
   function seedCoins() {
     // 推板行程减半后，台面前段成了主要存币区，散币按 1.15~1.2 的行列间距铺开
+    // 铺的时候贴着台面放：以前从 1.2 高处砸下来，一弹就把旁边的金币塔撞倒
     var xs = [-4.02, -2.87, -1.72, -0.57, 0.57, 1.72, 2.87, 4.02];
     var rows = [3.6, 4.9, 8.55];           // 推板前、塔前缓冲带、台沿前段各一排
     for (var r = 0; r < rows.length; r++) {
       for (var i = 0; i < xs.length; i++) {
-        spawnCoin(xs[i] + rand(-0.04, 0.04), 1.22 + rand(0, 0.12), rows[r] + rand(-0.04, 0.04), false, true);
+        spawnCoin(xs[i] + rand(-0.04, 0.04), 0.42 + rand(0, 0.06), rows[r] + rand(-0.04, 0.04), false, true);
       }
     }
     // 台沿前段再压一层，开局就是一片厚币区
     for (var q = 0; q < xs.length; q++) {
-      spawnCoin(xs[q] + rand(-0.05, 0.05), 1.46 + rand(0, 0.1), 8.55 + rand(-0.05, 0.05), false, true);
+      spawnCoin(xs[q] + rand(-0.05, 0.05), 0.60 + rand(0, 0.05), 8.55 + rand(-0.05, 0.05), false, true);
     }
     // 金币塔两侧，前后各一排，中间那截让给塔
     var sides = [-4.3, -3.15, -2.0, 2.0, 3.15, 4.3];
     for (var j = 0; j < sides.length; j++) {
-      spawnCoin(sides[j] + rand(-0.05, 0.05), 1.2 + rand(0, 0.12), 5.4 + rand(-0.04, 0.04), false, true);
-      spawnCoin(sides[j] + rand(-0.05, 0.05), 1.24 + rand(0, 0.12), 7.4 + rand(-0.04, 0.04), false, true);
+      spawnCoin(sides[j] + rand(-0.05, 0.05), 0.40 + rand(0, 0.06), 5.4 + rand(-0.04, 0.04), false, true);
+      spawnCoin(sides[j] + rand(-0.05, 0.05), 0.40 + rand(0, 0.06), 7.4 + rand(-0.04, 0.04), false, true);
     }
     seedTower();
     updateHud();
@@ -1080,6 +1130,7 @@
       if (!c.active) { continue; }
       var p = c.body.position;
       if (p.y > yLo && p.y < yHi && p.z > zBack && p.z < plateFront + 0.15) {
+        c.body.wakeUp();
         c.body.velocity.z += 1.9;
         c.body.velocity.y += 0.35;
       }
@@ -1112,7 +1163,13 @@
       // 越靠台沿越狠（二次曲线）：台沿那一圈币被赶下去，里面的大片币堆基本原地不动，
       // 这样台面一直是「前边一大片币、台沿慢慢漏」的样子，而不是被整片推空。
       var k = Math.min(1, (p.z - sh.z) / span);
-      c.body.force.z += c.body.mass * sh.acc * (0.06 + 0.94 * k * k);
+      // 塔的落脚区外面再留半米缓冲：推力从 0 渐强，币不会一头撞在「推不动的墙」上被顶得立起来
+      var gx = Math.max(0, Math.abs(p.x) - txl);
+      var gz = Math.max(tz1 - p.z, p.z - tz2, 0);
+      var gd = Math.sqrt(gx * gx + gz * gz);
+      var soft = Math.min(1, gd / 0.5);
+      c.body.wakeUp();
+      c.body.force.z += c.body.mass * sh.acc * (0.06 + 0.94 * k * k) * soft;
       nudgeHits++;
     }
   }
@@ -1135,6 +1192,25 @@
 
       var sp = v.x * v.x + v.y * v.y + v.z * v.z;
       if (sp > 324) { v.x *= 0.25; v.y *= 0.25; v.z *= 0.25; }
+
+      // 翘起来的币要像真币一样「自己倒回去」：真硬币不会立在边上或斜插在币堆里。
+      // 做法：对几乎静止、但厚度轴明显偏离竖直的币，给一个绕水平轴回正的角速度，
+      // 让它几帧内躺平，而不是被接触力顶住、翘在半空看着像都要倒了。
+      var bq = c.body.quaternion;
+      var uy = 1 - 2 * (bq.x * bq.x + bq.z * bq.z);
+      var ux = 2 * (bq.x * bq.y - bq.z * bq.w);
+      var uz = 2 * (bq.y * bq.z + bq.x * bq.w);
+      var hs = Math.sqrt(ux * ux + uz * uz);
+      if (Math.abs(uy) < 0.94 && hs > 1e-4 && sp < 0.62) {
+        var tilt = Math.atan2(hs, Math.abs(uy));
+        var ax = (uy >= 0 ? -uz : uz) / hs;
+        var az = (uy >= 0 ? ux : -ux) / hs;
+        if (c.body.sleepState === CANNON.Body.SLEEPING) c.body.wakeUp();
+        var av = c.body.angularVelocity;
+        var want = Math.min(6.5, tilt * 5.5);
+        var cur = av.x * ax + av.z * az;
+        if (cur < want) { av.x += ax * (want - cur) * 0.4; av.z += az * (want - cur) * 0.4; }
+      }
 
       c.mesh.position.copy(p);
       c.mesh.quaternion.set(c.body.quaternion.x, c.body.quaternion.y, c.body.quaternion.z, c.body.quaternion.w);
