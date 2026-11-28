@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.3</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.4</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -244,6 +244,7 @@
      ===================================================================== */
 
   var DEBUG = /(^|[?&])debug=1/.test(location.search);
+  var BENCH_ON = /[?&]bench=/.test(location.search);
 
   var CFG = {
     startCoins: 60,
@@ -316,11 +317,11 @@
   var clock, lastT = 0, elapsed = 0;
 
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
   renderer.setSize(W, H);
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   if (THREE.ACESFilmicToneMapping) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
@@ -341,7 +342,7 @@
   keyLight.position.set(7, 16, 13);
   keyLight.target.position.set(0, 0, 3);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.mapSize.set(512, 512);
   keyLight.shadow.camera.left = -12;
   keyLight.shadow.camera.right = 12;
   keyLight.shadow.camera.top = 13;
@@ -660,8 +661,8 @@
     world.gravity.set(0, -9.8, 0);
     world.broadphase = new (CANNON.SAPBroadphase || CANNON.NaiveBroadphase)(world);
     // 迭代数拉高、容差收紧：薄圆片叠起来最怕迭代不够，会互相挤穿、互相顶起来
-    world.solver.iterations = 28;
-    world.solver.tolerance = 0.001;
+    world.solver.iterations = 20;
+    world.solver.tolerance = 0.0015;
     // 不做刚体休眠：睡着的刚体不参与窄相位，推板会穿过去（详见 makeCoinObject）
     world.allowSleep = false;
     world.defaultContactMaterial.friction = CFG.bedFric;
@@ -1184,13 +1185,15 @@
 
   function stepSim(dt) {
     simAcc += dt * CFG.timeScale;
+    if (simAcc > 4 * SIM_H) { simAcc = 4 * SIM_H; }   // 别让一次掉帧滚成雪球
     var steps = 0;
-    while (simAcc >= SIM_H && steps < 8) {
+    while (simAcc >= SIM_H && steps < 4) {
       simStep(SIM_H);
       simAcc -= SIM_H;
       steps++;
     }
-    if (steps >= 8) { simAcc = 0; }   // 掉帧太狠时丢掉积压，别越拖越慢
+    if (steps >= 4) { simAcc = 0; }   // 掉帧太狠时丢掉积压，别越拖越慢
+    if (!BENCH_ON) { syncCoins(dt); }
   }
 
   function simStep(h) {
@@ -1231,18 +1234,26 @@
         if (cur < want) { av.x += ax * (want - cur) * 0.4; av.z += az * (want - cur) * 0.4; }
       }
 
+      if (p.y < CFG.collectY) {
+        removeCoin(c, Math.abs(p.x) <= CFG.payHalf ? 'pay' : 'lost');
+      }
+    }
+  }
+
+  // 渲染同步：每帧只做一次（物理一步两次跑，但网格位置没必要跟着算两遍）
+  function syncCoins(dt) {
+    for (var i = coins.length - 1; i >= 0; i--) {
+      var c = coins[i];
+      if (!c.active) continue;
+      var p = c.body.position;
       c.mesh.position.copy(p);
       c.mesh.quaternion.set(c.body.quaternion.x, c.body.quaternion.y, c.body.quaternion.z, c.body.quaternion.w);
 
       if (c.mesh.userData.grow) {
-        c.mesh.userData.grow += h * 8;
+        c.mesh.userData.grow += dt * 8;
         var s = Math.min(1, c.mesh.userData.grow);
         c.mesh.scale.set(s, s, s);
-        if (s >= 1) c.mesh.userData.grow = 0;
-      }
-
-      if (p.y < CFG.collectY) {
-        removeCoin(c, Math.abs(p.x) <= CFG.payHalf ? 'pay' : 'lost');
+        if (s >= 1) { c.mesh.userData.grow = 0; c.mesh.scale.set(1, 1, 1); }
       }
     }
   }
@@ -1308,7 +1319,7 @@
   function onResize() {
     W = window.innerWidth;
     H = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
     renderer.setSize(W, H);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
