@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.8</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.9</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -58987,7 +58987,7 @@
     spawnY: 2.2,
     seedCount: 12,
     tower: { x: 0, z: 6.9, stacks: 0, perStack: 10, gap: 0.55 },
-    shove: { z: 4.6, acc: 55, dur: 0.5, thin: 1.35 },
+    shove: { z: 4.6, acc: 80, dur: 0.2, thin: 1.35 },
     bedFric: 0.30,
     timeScale: 1.3333,
     dropZ: 2.9,
@@ -59674,7 +59674,7 @@
       var qNew = new CANNON.Quaternion();
       qNew.setFromEuler(rand(-0.14, 0.14), rand(0, Math.PI * 2), rand(-0.14, 0.14), 'XYZ');
       bNew.quaternion.copy(qNew);
-      bNew.velocity.set(rand(-0.12, 0.12), -2.2, 0.55);
+      bNew.velocity.set(rand(-0.12, 0.12), -2.2, 0);
       bNew.angularVelocity.set(rand(-0.7, 0.7), rand(-1.4, 1.4), rand(-0.7, 0.7));
       bNew.aabbNeedsUpdate = true;
     }
