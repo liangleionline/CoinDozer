@@ -198,13 +198,14 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.10</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.30</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
     <div class="chip" id="chip-table"><b style="font-size:12px;color:#9fb2c9;letter-spacing:.05em">台面 <span id="ontable" style="font-weight:700;color:#e9f0f8">0</span></b></div>
   </div>
   <div class="actions">
+    <button class="btn" id="btn-quality">画质 低</button>
     <button class="btn" id="btn-sound" aria-pressed="true">音效 开</button>
     <button class="btn" id="btn-reset">重开</button>
   </div>
@@ -252,19 +253,55 @@
     coinR: 0.52,
     coinT: 0.15,
     bed: { x: 5.0, z1: -2.0, z2: 9.4, end: 9.4 },
-    plate: { min: 2.3, max: 4.55, speed: 1.6, len: 2.6, height: 1.25 },
+    plate: { min: 2.3, max: 5.3, speed: 1.6, speedBack: 3.0, len: 2.6, height: 1.25 },
     tray: { z1: 9.5, z2: 11.6, y: -2.42 },
     payHalf: 3.9,
     collectY: -2.02,
     spawnY: 2.2,
     seedCount: 12,
     tower: { x: 0, z: 6.9, stacks: 0, perStack: 10, gap: 0.55 },
-    shove: { z: 4.6, acc: 80, dur: 0.2, thin: 1.35 },
-    bedFric: 0.30,
+    // 推边（台面前段像传送带那样往前赶）暂时关掉：on:false 时整套机制不生效，
+    // 台沿前的币完全靠推板自己推。想站起来把 on 改回 true 即可。
+    shove: { on: true, z: 4.6, acc: 40, dur: 0.2, thin: 1.35 },
+    bedFric: 0.05,
     timeScale: 1.3333,
-    dropZ: 2.9,
+    // 落币纵深：彻底写死，不再跟推板位置/动画挂钩（推板在哪儿都不影响这个值）。
+    // 就在「空气墙」正前方落下：空气墙中心 z = plate.min + 0.16 = 2.46、半厚 0.06，
+    // 前面那层表面在 2.52；再加一个币半径 0.52 就是 3.04，取 3.10 留 6 公分余量，
+    // 币正好贴着空气墙掉下来，落进台面第一排，推板往回缩时空气墙会把落在推板顶上的币挡下来。
+    dropZ: 3.10,
     idleLimit: 12
   };
+
+  // 画质档位：把「抗锯齿 / 分辨率倍数 / 币的面数 / 物理迭代次数」这几个吃性能的项
+  // 绑到同一个开关上，玩家自己选。手机默认低画质、电脑默认高画质，随时可在顶栏按钮切换。
+  // 也可以用 ?q=high / ?q=low 强制指定（会被记到 localStorage，下次进来沿用）。
+  var QUALITY = (function () {
+    var m = /[?&]q=(high|low)/.exec(location.search);
+    var saved = null;
+    try { saved = localStorage.getItem('coindozer.q'); } catch (e) {}
+    if (m) {
+      saved = m[1];
+      try { localStorage.setItem('coindozer.q', saved); } catch (e) {}
+    }
+    if (saved !== 'high' && saved !== 'low') {
+      var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      var small = Math.min(window.innerWidth, window.innerHeight) < 900;
+      // 只有「触摸 + 小屏 + 粗指针」才算手机/平板：带触摸屏的笔记本仍旧默认高画质
+      var coarse = false;
+      try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
+      saved = (touch && small && coarse) ? 'low' : 'high';
+    }
+    var high = saved === 'high';
+    return {
+      level: saved,
+      high: high,
+      aa: high,                              // 抗锯齿
+      pixelRatio: high ? 1.6 : 1.25,         // 渲染分辨率倍数
+      coinSeg: high ? 24 : 14,               // 币的圆柱分段（纯视觉几何）
+      solverIter: high ? 20 : 16             // 物理求解迭代次数
+    };
+  })();
 
   var state = {
     wallet: CFG.startCoins,
@@ -317,8 +354,8 @@
   var renderer, scene, camera, raycaster, pointer;
   var clock, lastT = 0, elapsed = 0;
 
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  renderer = new THREE.WebGLRenderer({ antialias: QUALITY.aa, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY.pixelRatio));
   renderer.setSize(W, H);
   renderer.setClearColor(0x000000, 0);
   // 关闭实时阴影：小游戏没必要为 100+ 枚币每帧多画一遍 shadow map
@@ -552,7 +589,7 @@
     pool: new THREE.MeshBasicMaterial({ map: makeGlowTexture('rgba(120,168,230,.20)', 'rgba(80,124,186,.08)'), transparent: true, depthWrite: false })
   };
 
-  var coinGeo = new THREE.CylinderBufferGeometry(CFG.coinR, CFG.coinR, CFG.coinT, 24, 1, false);
+  var coinGeo = new THREE.CylinderBufferGeometry(CFG.coinR, CFG.coinR, CFG.coinT, QUALITY.coinSeg, 1, false);
   var unitBox = new THREE.BoxBufferGeometry(1, 1, 1);
 
   /* ---------------- 机器 ---------------- */
@@ -663,7 +700,7 @@
     world.gravity.set(0, -9.8, 0);
     world.broadphase = new (CANNON.SAPBroadphase || CANNON.NaiveBroadphase)(world);
     // 迭代数拉高、容差收紧：薄圆片叠起来最怕迭代不够，会互相挤穿、互相顶起来
-    world.solver.iterations = 20;
+    world.solver.iterations = QUALITY.solverIter;
     world.solver.tolerance = 0.0015;
     // 不做刚体休眠：睡着的刚体不参与窄相位，推板会穿过去（详见 makeCoinObject）
     world.allowSleep = false;
@@ -677,7 +714,7 @@
     // 现在让币之间偏「滑」一点，力沿台面传下去，币滚着走而不是摞着走。
     COIN_MAT = new CANNON.Material('coin');
     world.addContactMaterial(new CANNON.ContactMaterial(COIN_MAT, COIN_MAT, {
-      friction: 0.34,
+      friction: 5.0,
       restitution: 0,
       contactEquationStiffness: 1.5e7,
       contactEquationRelaxation: 3
@@ -911,9 +948,23 @@
     raycaster.setFromCamera(pointer, camera);
     collectRayTargets();
     var hits = raycaster.intersectObjects(rayTargets, false);
-    if (!hits.length) return;
 
-    insertCoin(hits[0].point);
+    var aimX = null;
+    if (hits.length) {
+      aimX = hits[0].point.x;
+    } else {
+      // 点不到台面/推板/币（比如下方的接币盘、屏幕底部空白处）也算投币：
+      // 把射线投到台面高度的大平面上，只取它的 x 当作横向瞄准，
+      // 纵深仍旧固定死在 CFG.dropZ，和原来的掉落逻辑完全一致。
+      var ro = raycaster.ray.origin, rd = raycaster.ray.direction;
+      if (rd.y < -0.05) {
+        var tt = (0.0 - ro.y) / rd.y;
+        if (tt > 0) aimX = ro.x + rd.x * tt;
+      }
+    }
+    if (aimX === null) return;
+
+    insertCoin({ x: aimX, z: CFG.dropZ });
   }
 
   function insertCoin(point) {
@@ -935,8 +986,12 @@
     // 就是推板缩到最里时前沿（CFG.plate.min = 2.3）再往前 0.6 的位置——
     // 币落在推板正前方，推板下一趟往前推就直接带着它走，真机也是这个落点。
     // 再往里（<2.3）就落到推板身后了，推板永远够不到，币会卡死在那儿。
+    // 落币只认手指的 x（横向瞄准），纵深固定死在空气墙正前方那一档（CFG.dropZ），
+    // 和推板当前在哪无关：落下来就贴着空气墙的前沿，正好接在台面第一排币上。
+    // 万一赶上推板伸出来、币落在推板顶面也没事——推板往回缩，空气墙会把币挡住、让它滑下来。
     var x = clamp(point.x + rand(-0.18, 0.18), -4.25, 4.25);
-    var z = CFG.dropZ + rand(-0.22, 0.22);
+    // 纵深抖动只留一点点，再大就会出现「有些币落得太靠前、直接砸在币堆上」的情况
+    var z = CFG.dropZ + rand(-0.05, 0.05);
 
     spawnCoin(x, CFG.spawnY, z, true);
 
@@ -1097,17 +1152,22 @@
 
   function updatePlate(dt) {
     var span = CFG.plate.max - CFG.plate.min;
-    var half = span / CFG.plate.speed;
+    // 推出与回收用两个速度：往前推保持原速（真机推币靠的是慢推硬挤），
+    // 往回缩快一些，省掉空跑的时间，整台机器看起来更有节奏。
+    var outT = span / CFG.plate.speed;
+    var backT = span / CFG.plate.speedBack;
     pushPhase += dt;
-    var t = pushPhase % (half * 2);
+    var t = pushPhase % (outT + backT);
 
-    var dir;
-    if (t < half) {
+    var dir, curSp;
+    if (t < outT) {
       plateFront = CFG.plate.min + CFG.plate.speed * t;
       dir = 1;
+      curSp = CFG.plate.speed;
     } else {
-      plateFront = CFG.plate.max - CFG.plate.speed * (t - half);
+      plateFront = CFG.plate.max - CFG.plate.speedBack * (t - outT);
       dir = -1;
+      curSp = CFG.plate.speedBack;
     }
 
     // 推板到头急停时，落在推板顶上的硬币靠惯性滑下去
@@ -1117,7 +1177,7 @@
     }
 
     plateBody.position.set(0, CFG.plate.height / 2, plateFront - CFG.plate.len / 2);
-    plateBody.velocity.set(0, 0, dir * CFG.plate.speed);
+    plateBody.velocity.set(0, 0, dir * curSp);
     plateBody.aabbNeedsUpdate = true;
 
     plateGroup.position.set(0, 0, plateFront - CFG.plate.len / 2);
@@ -1143,6 +1203,7 @@
   // 推板到头那一瞬，台面前段会跟着「顿」一下，持续 sh.dur 秒。
   // 行程减半后推板够不到前段的币，没有这一下，前段的币会一直躺着、永远挪不到台沿。
   function armShove() {
+    if (!CFG.shove.on) { return; }
     nudgeT = CFG.shove.dur;
     nudgeCalls++;
   }
@@ -1151,6 +1212,7 @@
   // 叠加的力能顶住薄薄一层台面摩擦，币才会一层层往台沿滚、翻下去；
   // 金币塔所在的方框跳过，免得整座塔被推着滑走。
   function applyShove(dt) {
+    if (!CFG.shove.on) { return; }
     if (nudgeT <= 0) { return; }
     nudgeT -= dt;
     var sh = CFG.shove;
@@ -1329,7 +1391,7 @@
   function onResize() {
     W = window.innerWidth;
     H = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY.pixelRatio));
     renderer.setSize(W, H);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
@@ -1390,6 +1452,22 @@
       this.textContent = state.sound ? '音效 开' : '音效 关';
       this.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
       if (state.sound) sfx.insert();
+    });
+
+    // 画质开关：切到另一档后写进 localStorage，并把地址里的 ?q= 去掉再重载，
+    // 免得旧的 ?q= 又把刚选的那档盖回去。
+    var qbtn = document.getElementById('btn-quality');
+    qbtn.textContent = '画质 ' + (QUALITY.high ? '高' : '低');
+    qbtn.setAttribute('aria-pressed', QUALITY.high ? 'true' : 'false');
+    qbtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var next = QUALITY.high ? 'low' : 'high';
+      try { localStorage.setItem('coindozer.q', next); } catch (err) {}
+      var q = location.search.replace(/([?&])q=(high|low)(&|$)/, function (_, p1, p2, p3) {
+        return p3 ? p1 : '';
+      });
+      if (!q) { q = ''; } else if (q.charAt(0) !== '?') { q = '?' + q; }
+      location.href = location.pathname + q.replace(/[?&]$/, '');
     });
 
     requestAnimationFrame(render);
