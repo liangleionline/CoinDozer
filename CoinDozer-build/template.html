@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.2</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.3</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -260,6 +260,7 @@
     tower: { x: 0, z: 6.9, stacks: 4, perStack: 10, gap: 0.55 },
     shove: { z: 5.9, acc: 55, dur: 0.5, thin: 1.35 },
     bedFric: 0.30,
+    timeScale: 2,
     idleLimit: 12
   };
 
@@ -1174,10 +1175,28 @@
     }
   }
 
+  // 时间倍速：物理参数完全不动（手感、平衡、力矩全是原来那套），只是每个真实秒多跑几次
+  // 固定步长的仿真——推板往复、币被顶出去、翻下台沿、掉进托盘就都按 timeScale 倍速变快。
+  // 用「固定步长累加器」而不是直接放大 world.step 的 dt：Cannon 每步开头会清空 force，
+  // 直接放大 dt 会让推边的力只在头一个子步生效，等于力被砍半（台沿那片币就推不动、堆在台沿上）。
+  var simAcc = 0;
+  var SIM_H = 1 / 60;
+
   function stepSim(dt) {
-    updatePlate(dt);
-    applyShove(dt);
-    world.step(1 / 60, dt, 3);
+    simAcc += dt * CFG.timeScale;
+    var steps = 0;
+    while (simAcc >= SIM_H && steps < 8) {
+      simStep(SIM_H);
+      simAcc -= SIM_H;
+      steps++;
+    }
+    if (steps >= 8) { simAcc = 0; }   // 掉帧太狠时丢掉积压，别越拖越慢
+  }
+
+  function simStep(h) {
+    updatePlate(h);
+    applyShove(h);
+    world.step(h);
 
     for (var i = coins.length - 1; i >= 0; i--) {
       var c = coins[i];
@@ -1216,7 +1235,7 @@
       c.mesh.quaternion.set(c.body.quaternion.x, c.body.quaternion.y, c.body.quaternion.z, c.body.quaternion.w);
 
       if (c.mesh.userData.grow) {
-        c.mesh.userData.grow += dt * 8;
+        c.mesh.userData.grow += h * 8;
         var s = Math.min(1, c.mesh.userData.grow);
         c.mesh.scale.set(s, s, s);
         if (s >= 1) c.mesh.userData.grow = 0;
