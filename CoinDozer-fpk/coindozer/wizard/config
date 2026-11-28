@@ -1,0 +1,11 @@
+[
+  {
+    "stepTitle": "运行说明",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "CoinDozer 没有需要修改的运行参数，改端口请直接用飞牛的应用设置。"
+      }
+    ]
+  }
+]
