@@ -198,7 +198,7 @@
 <div id="fx"></div>
 
 <header id="topbar">
-  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.5</span></div>
+  <div class="brand"><b>COIN DOZER</b><span>3D 推币机 · v1.3.6</span></div>
   <div class="chips">
     <div class="chip" id="chip-wallet"><i class="ico coin"></i><strong id="wallet">60</strong><em>硬币</em></div>
     <div class="chip"><i class="ico star"></i><strong id="score">0</strong><em>收获</em></div>
@@ -58989,7 +58989,7 @@
     tower: { x: 0, z: 6.9, stacks: 0, perStack: 10, gap: 0.55 },
     shove: { z: 5.9, acc: 55, dur: 0.5, thin: 1.35 },
     bedFric: 0.30,
-    timeScale: 2,
+    timeScale: 1.3333,
     idleLimit: 12
   };
 
@@ -59048,7 +59048,8 @@
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
   renderer.setSize(W, H);
   renderer.setClearColor(0x000000, 0);
-  renderer.shadowMap.enabled = true;
+  // 关闭实时阴影：小游戏没必要为 100+ 枚币每帧多画一遍 shadow map
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   if (THREE.ACESFilmicToneMapping) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -59069,7 +59070,7 @@
   var keyLight = new THREE.DirectionalLight(0xffeec9, 0.95);
   keyLight.position.set(7, 16, 13);
   keyLight.target.position.set(0, 0, 3);
-  keyLight.castShadow = true;
+  keyLight.castShadow = false;
   keyLight.shadow.mapSize.set(512, 512);
   keyLight.shadow.camera.left = -12;
   keyLight.shadow.camera.right = 12;
