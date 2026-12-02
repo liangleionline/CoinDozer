@@ -1,7 +1,7 @@
 {
     ".url": {
         "coindozer.Application": {
-            "title": "CoinDozer 推币机",
+            "title": "推币机",
             "icon": "images/icon_{0}.png",
             "type": "iframe",
             "protocol": "http",

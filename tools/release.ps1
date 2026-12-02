@@ -57,7 +57,7 @@ if (-not $SkipGit) {
   git add -A
   $dirty = git status --porcelain
   if ($dirty) {
-    git commit -m "CoinDozer v$ver"
+    git commit -m "推币机 v$ver"
     if ($LASTEXITCODE -ne 0) { throw 'git commit 失败' }
   } else {
     Write-Host '== 工作区干净，跳过 commit'
@@ -101,7 +101,7 @@ $rel = $null
 try { $rel = Invoke-RestMethod -Uri "$api/releases/tags/v$ver" -Headers $headers } catch { $rel = $null }
 
 $payloadObj = @{
-  name       = "CoinDozer v$ver"
+  name       = "推币机 v$ver"
   body       = $body
   draft      = $false
   prerelease = $false
@@ -153,15 +153,18 @@ foreach ($file in @($htmlOut, $fpkOut)) {
   if (-not $ok) { throw "上传 $name 失败" }
 }
 
-# ---------- 8. 只保留最新 3 个版本 ----------
+# ---------- 8. 旧版本清理 ----------
+# 暂停「只留最新 3 版」：近期按用户要求，Release 一律保留不删。
+# 需要恢复时把 $pruneOldReleases 改成 $true。
+$pruneOldReleases = $false
 $rels = Invoke-RestMethod -Uri "$api/releases?per_page=100" -Headers $headers
 $sorted = @($rels | Sort-Object { [datetime]$_.created_at } -Descending)
-$drop = @($sorted | Select-Object -Skip 3)
+$drop = @()
+if ($pruneOldReleases) { $drop = @($sorted | Select-Object -Skip 3) }
 foreach ($old in $drop) {
   & curl.exe -s -X DELETE -H "Authorization: Bearer $tok" -H 'Accept: application/vnd.github+json' "$api/releases/$($old.id)" | Out-Null
   & curl.exe -s -X DELETE -H "Authorization: Bearer $tok" -H 'Accept: application/vnd.github+json' "$api/git/refs/tags/$($old.tag_name)" | Out-Null
   Write-Host "== 删除旧版本 $($old.tag_name)"
 }
-$keep = @($sorted | Select-Object -First 3 | ForEach-Object { $_.tag_name })
-Write-Host ("== 保留版本：{0}" -f ($keep -join ', '))
+Write-Host ("== Release 总数：{0}（{1}）" -f $sorted.Count, $(if ($pruneOldReleases) { '保留最新 3 版' } else { '全部保留' }))
 Write-Host '== 完成' -ForegroundColor Green
