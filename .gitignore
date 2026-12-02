@@ -8,6 +8,7 @@ coindozer-*.fpk
 # 第三方工具与临时验证目录
 CoinDozer-fpk/tools/
 CoinDozer-fpk/verify/
+CoinDozer-build/favicon-64.b64.txt
 
 # 编辑器 / 系统
 .vscode/

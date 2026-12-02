@@ -1,5 +1,5 @@
 appname               = coindozer
-version               = 1.3.31
+version               = 1.3.32
 display_name          = 推币机
 desc                  = 3D 推币机小游戏。点击台面投币，推板往复把金币推向台沿，落进中间收获口的金币回钱包，掉到两侧回收槽的算损耗。单文件离线运行，不依赖外网。
 platform              = all
@@ -11,4 +11,4 @@ desktop_applaunchname = coindozer.Application
 service_port          = 3877
 ctl_stop              = true
 disable_authorization_path = true
-changelog             = v1.3.31 应用名改为“推币机”，去掉英文前缀；桌面图标、应用中心、网页标题与顶部招牌同步改名，玩法与参数不变。
+changelog             = v1.3.32 补上 favicon：金币 + 星形图标（深蓝圆角底，跟飞牛桌面图标同一套视觉），以 base64 内联进网页，仍是单文件；浏览器标签页、收藏夹、iOS 加主屏图标都有图。
